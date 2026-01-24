@@ -363,6 +363,8 @@ app.get('/api/measurements', async (c) => {
 app.post('/api/measurements', async (c) => {
   try {
     const data = await c.req.json();
+    console.log('受信した測定データのキー数:', Object.keys(data).length);
+    console.log('受信した測定データ:', JSON.stringify(data, null, 2));
     
     const result = await c.env.DB.prepare(`
       INSERT INTO measurements (
@@ -387,7 +389,7 @@ app.post('/api/measurements', async (c) => {
         discharge_refrigerant_temp_after, intake_refrigerant_temp_after,
         liquid_pipe_temp_after, gas_pipe_temp_after, operation_pressure_after,
         switch_system, equipment_type, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.air_conditioner_id,
       data.measurement_number || 1,
