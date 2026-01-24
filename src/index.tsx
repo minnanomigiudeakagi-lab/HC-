@@ -184,12 +184,13 @@ app.get('/api/customers/:customerId/air-conditioners', async (c) => {
     const customerId = c.req.param('customerId');
     
     const { results } = await c.env.DB.prepare(
-      'SELECT * FROM air_conditioners WHERE customer_id = ? ORDER BY unit_number'
+      'SELECT * FROM air_conditioners WHERE customer_id = ? ORDER BY created_at DESC'
     ).bind(customerId).all();
     
     return c.json({ airConditioners: results });
   } catch (error) {
-    return c.json({ error: 'データ取得エラー' }, 500);
+    console.error('エアコン一覧取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
   }
 });
 
@@ -200,38 +201,44 @@ app.post('/api/air-conditioners', async (c) => {
     
     const result = await c.env.DB.prepare(`
       INSERT INTO air_conditioners (
-        customer_id, unit_number, outdoor_location, air_condition_location,
-        manufacturer, outdoor_model, cooling_power, heating_power,
-        unit_count, compressor_rate, refrigerant_type, refrigerant_amount,
-        additional_refrigerant, cooling_hours_per_day, cooling_days_per_month,
-        cooling_months_per_year, heating_hours_per_day, heating_days_per_month,
-        heating_months_per_year
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        customer_id, location, ac_location, manufacturer, model,
+        rated_power_cooling, rated_power_heating, unit_count, compressor_percentage,
+        refrigerant_type, standard_refrigerant_amount, additional_refrigerant_amount,
+        cooling_hours_per_day, cooling_days_per_month, cooling_months_per_year,
+        heating_hours_per_day, heating_days_per_month, heating_months_per_year,
+        total_annual_hours, compressor_wear_rate, intake_sensor_location,
+        installation_year, annual_power_consumption
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.customer_id,
-      data.unit_number || null,
-      data.outdoor_location || null,
-      data.air_condition_location,
+      data.location || data.outdoor_location || null,
+      data.ac_location || data.air_condition_location || null,
       data.manufacturer,
-      data.outdoor_model,
-      data.cooling_power,
-      data.heating_power,
+      data.model || data.outdoor_model,
+      data.rated_power_cooling || data.cooling_power || null,
+      data.rated_power_heating || data.heating_power || null,
       data.unit_count || 1,
-      data.compressor_rate || 0.35,
-      data.refrigerant_type,
-      data.refrigerant_amount || null,
-      data.additional_refrigerant || null,
+      data.compressor_percentage || data.compressor_rate || null,
+      data.refrigerant_type || null,
+      data.standard_refrigerant_amount || data.refrigerant_amount || null,
+      data.additional_refrigerant_amount || data.additional_refrigerant || 0,
       data.cooling_hours_per_day || 16,
       data.cooling_days_per_month || 26,
       data.cooling_months_per_year || 5,
       data.heating_hours_per_day || 16,
       data.heating_days_per_month || 26,
-      data.heating_months_per_year || 5
+      data.heating_months_per_year || 4,
+      data.total_annual_hours || null,
+      data.compressor_wear_rate || null,
+      data.intake_sensor_location || null,
+      data.installation_year || null,
+      data.annual_power_consumption || null
     ).run();
 
     return c.json({ success: true, id: result.meta.last_row_id });
   } catch (error) {
-    return c.json({ error: 'エアコン作成エラー' }, 500);
+    console.error('エアコン作成エラー:', error);
+    return c.json({ error: 'エアコン作成エラー', details: error.message }, 500);
   }
 });
 
@@ -243,40 +250,48 @@ app.put('/api/air-conditioners/:id', async (c) => {
     
     await c.env.DB.prepare(`
       UPDATE air_conditioners SET
-        unit_number = ?, outdoor_location = ?, air_condition_location = ?,
-        manufacturer = ?, outdoor_model = ?, cooling_power = ?,
-        heating_power = ?, unit_count = ?, compressor_rate = ?,
-        refrigerant_type = ?, refrigerant_amount = ?, additional_refrigerant = ?,
+        location = ?, ac_location = ?, manufacturer = ?, model = ?,
+        rated_power_cooling = ?, rated_power_heating = ?, unit_count = ?,
+        compressor_percentage = ?, refrigerant_type = ?,
+        standard_refrigerant_amount = ?, additional_refrigerant_amount = ?,
         cooling_hours_per_day = ?, cooling_days_per_month = ?,
         cooling_months_per_year = ?, heating_hours_per_day = ?,
         heating_days_per_month = ?, heating_months_per_year = ?,
+        total_annual_hours = ?, compressor_wear_rate = ?,
+        intake_sensor_location = ?, installation_year = ?,
+        annual_power_consumption = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
-      data.unit_number || null,
-      data.outdoor_location || null,
-      data.air_condition_location,
+      data.location || data.outdoor_location || null,
+      data.ac_location || data.air_condition_location || null,
       data.manufacturer,
-      data.outdoor_model,
-      data.cooling_power,
-      data.heating_power,
+      data.model || data.outdoor_model,
+      data.rated_power_cooling || data.cooling_power || null,
+      data.rated_power_heating || data.heating_power || null,
       data.unit_count || 1,
-      data.compressor_rate || 0.35,
-      data.refrigerant_type,
-      data.refrigerant_amount || null,
-      data.additional_refrigerant || null,
+      data.compressor_percentage || data.compressor_rate || null,
+      data.refrigerant_type || null,
+      data.standard_refrigerant_amount || data.refrigerant_amount || null,
+      data.additional_refrigerant_amount || data.additional_refrigerant || 0,
       data.cooling_hours_per_day || 16,
       data.cooling_days_per_month || 26,
       data.cooling_months_per_year || 5,
       data.heating_hours_per_day || 16,
       data.heating_days_per_month || 26,
-      data.heating_months_per_year || 5,
+      data.heating_months_per_year || 4,
+      data.total_annual_hours || null,
+      data.compressor_wear_rate || null,
+      data.intake_sensor_location || null,
+      data.installation_year || null,
+      data.annual_power_consumption || null,
       id
     ).run();
 
     return c.json({ success: true });
   } catch (error) {
-    return c.json({ error: 'エアコン更新エラー' }, 500);
+    console.error('エアコン更新エラー:', error);
+    return c.json({ error: 'エアコン更新エラー', details: error.message }, 500);
   }
 });
 

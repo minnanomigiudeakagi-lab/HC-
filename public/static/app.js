@@ -4,6 +4,16 @@ let currentCustomerId = null;
 let manufacturerChart = null;
 let reductionRateChart = null;
 
+// メーカー一覧
+const MANUFACTURERS = [
+    'ダイキン工業株式会社',
+    '三菱電機株式会社',
+    'パナソニック株式会社',
+    '東芝キャリア株式会社',
+    '日立ジョンソンコントロールズ空調株式会社',
+    '三菱重工サーマルシステムズ株式会社'
+];
+
 // ページ読み込み時
 document.addEventListener('DOMContentLoaded', () => {
     // セッションストレージからユーザー情報を取得
@@ -93,6 +103,18 @@ function showAirConditionerForm() {
     }
     hideAllSections();
     document.getElementById('ac-form').classList.remove('hidden');
+    
+    // メーカードロップダウンを作成
+    const manufacturerSelect = document.getElementById('ac-manufacturer');
+    if (manufacturerSelect) {
+        manufacturerSelect.innerHTML = '<option value="">メーカーを選択してください</option>';
+        MANUFACTURERS.forEach(manufacturer => {
+            const option = document.createElement('option');
+            option.value = manufacturer;
+            option.textContent = manufacturer;
+            manufacturerSelect.appendChild(option);
+        });
+    }
 }
 
 function backToCustomerDetail() {
