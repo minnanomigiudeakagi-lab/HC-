@@ -137,6 +137,56 @@ function showMeasurementForm() {
     loadCustomersForMeasurement();
 }
 
+// 測定開始（顧客とエアコンを自動設定）
+async function startMeasurement(customerId, acId) {
+    try {
+        // 顧客情報とエアコン情報を取得
+        const customerResponse = await axios.get(`/api/customers/${customerId}`);
+        const customer = customerResponse.data.customer;
+        const airConditioner = customerResponse.data.airConditioners.find(ac => ac.id === acId);
+        
+        if (!airConditioner) {
+            alert('エアコン情報が見つかりません');
+            return;
+        }
+        
+        // 測定フォームを表示
+        hideAllSections();
+        document.getElementById('measurement-form').classList.remove('hidden');
+        
+        // 基本情報を自動設定
+        document.getElementById('m-customer-id').value = customerId;
+        document.getElementById('m-ac-id').value = acId;
+        
+        // 施工データシートの基本情報を自動入力
+        document.getElementById('m-manufacturer').value = airConditioner.manufacturer || '';
+        document.getElementById('m-outdoor-model').value = airConditioner.model || '';
+        document.getElementById('m-refrigerant-type').value = airConditioner.refrigerant_type || '';
+        document.getElementById('m-refrigerant-recovery').value = airConditioner.standard_refrigerant_amount || '';
+        
+        // 測定回数を確認
+        const measurementsResponse = await axios.get(`/api/air-conditioners/${acId}/measurements`);
+        const measurementCount = measurementsResponse.data.measurements?.length || 0;
+        
+        if (measurementCount >= 10) {
+            alert('この機器は既に10回の測定が完了しています。');
+            return;
+        }
+        
+        // 測定回数を表示
+        document.getElementById('m-measurement-number').value = measurementCount + 1;
+        document.getElementById('m-measurement-count').textContent = `測定回数: ${measurementCount + 1}/10`;
+        
+        // 顧客名とエアコン情報を表示
+        document.getElementById('m-customer-name').textContent = customer.name || '';
+        document.getElementById('m-ac-info').textContent = `${airConditioner.manufacturer} ${airConditioner.model} (${airConditioner.ac_location || ''})`;
+        
+    } catch (error) {
+        console.error('測定開始エラー:', error);
+        alert('測定を開始できませんでした: ' + (error.response?.data?.error || error.message));
+    }
+}
+
 function showStatistics() {
     hideAllSections();
     document.getElementById('statistics').classList.remove('hidden');
@@ -243,17 +293,17 @@ async function loadCustomerDetail(customerId) {
         const infoDiv = document.getElementById('customer-detail-info');
         infoDiv.innerHTML = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div><strong>顧客名:</strong> ${customer.customer_name}</div>
+                <div><strong>顧客名:</strong> ${customer.name}</div>
                 <div><strong>施設名:</strong> ${customer.facility_name || '-'}</div>
                 <div><strong>住所:</strong> ${customer.address || '-'}</div>
                 <div><strong>担当者:</strong> ${customer.contact_person || '-'}</div>
-                <div><strong>メール:</strong> ${customer.contact_email || '-'}</div>
-                <div><strong>電話:</strong> ${customer.contact_phone || '-'}</div>
+                <div><strong>メール:</strong> ${customer.email || '-'}</div>
+                <div><strong>電話:</strong> ${customer.phone || '-'}</div>
                 <div><strong>電力会社:</strong> ${customer.power_company || '-'}</div>
-                <div><strong>契約種別:</strong> ${customer.contract_type || '-'}</div>
-                <div><strong>契約電力:</strong> ${customer.contract_power || '-'} kW</div>
-                <div><strong>基本料金:</strong> ${customer.basic_rate || '-'} 円</div>
-                <div><strong>電力単価:</strong> ${customer.power_rate || '-'} 円/kWh</div>
+                <div><strong>契約種別:</strong> ${customer.power_contract_type || '-'}</div>
+                <div><strong>月額基本料金:</strong> ${customer.monthly_basic_charge || '-'} 円</div>
+                <div><strong>電力単価:</strong> ${customer.power_unit_price || '-'} 円/kWh</div>
+                <div><strong>デマンド料金:</strong> ${customer.demand_charge || '-'} 円</div>
             </div>
         `;
         
@@ -264,8 +314,8 @@ async function loadCustomerDetail(customerId) {
                     <table class="w-full text-sm">
                         <thead class="bg-gray-100">
                             <tr>
-                                <th class="px-4 py-2 text-left">No</th>
                                 <th class="px-4 py-2 text-left">設置場所</th>
+                                <th class="px-4 py-2 text-left">空調場所</th>
                                 <th class="px-4 py-2 text-left">メーカー</th>
                                 <th class="px-4 py-2 text-left">型番</th>
                                 <th class="px-4 py-2 text-left">冷媒</th>
@@ -275,12 +325,15 @@ async function loadCustomerDetail(customerId) {
                         <tbody class="divide-y">
                             ${airConditioners.map(ac => `
                                 <tr>
-                                    <td class="px-4 py-2">${ac.unit_number || '-'}</td>
-                                    <td class="px-4 py-2">${ac.air_condition_location}</td>
+                                    <td class="px-4 py-2">${ac.location || '-'}</td>
+                                    <td class="px-4 py-2">${ac.ac_location || '-'}</td>
                                     <td class="px-4 py-2">${ac.manufacturer}</td>
-                                    <td class="px-4 py-2">${ac.outdoor_model}</td>
-                                    <td class="px-4 py-2">${ac.refrigerant_type}</td>
-                                    <td class="px-4 py-2">
+                                    <td class="px-4 py-2">${ac.model}</td>
+                                    <td class="px-4 py-2">${ac.refrigerant_type || '-'}</td>
+                                    <td class="px-4 py-2 space-x-2">
+                                        <button onclick="startMeasurement(${customerId}, ${ac.id})" class="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 text-xs">
+                                            <i class="fas fa-clipboard-check mr-1"></i>測定開始
+                                        </button>
                                         <button onclick="deleteAirConditioner(${ac.id})" class="text-red-600 hover:text-red-800">
                                             <i class="fas fa-trash"></i>
                                         </button>
@@ -496,29 +549,83 @@ async function loadAirConditionersForMeasurement() {
 }
 
 async function saveMeasurement() {
-    const data = {
-        air_conditioner_id: parseInt(document.getElementById('m-ac-id').value),
-        measurement_date: document.getElementById('m-date').value,
-        work_status: document.getElementById('m-status').value,
-        before_power_consumption: parseFloat(document.getElementById('m-before-power').value) || null,
-        after_power_consumption: parseFloat(document.getElementById('m-after-power').value) || null,
-        before_temperature: parseFloat(document.getElementById('m-before-temp').value) || null,
-        after_temperature: parseFloat(document.getElementById('m-after-temp').value) || null,
-        before_pressure: parseFloat(document.getElementById('m-before-pressure').value) || null,
-        after_pressure: parseFloat(document.getElementById('m-after-pressure').value) || null,
-        notes: document.getElementById('m-notes').value,
-        measured_by: currentUser.id
-    };
-    
-    if (!data.air_conditioner_id || !data.measurement_date) {
-        alert('必須項目を入力してください');
+    const acId = parseInt(document.getElementById('m-ac-id').value);
+    if (!acId) {
+        alert('エアコンが選択されていません');
         return;
     }
     
+    const data = {
+        air_conditioner_id: acId,
+        measurement_number: parseInt(document.getElementById('m-measurement-number').value) || 1,
+        status: 'completed',
+        
+        // 基本情報
+        manufacturer: document.getElementById('m-manufacturer').value,
+        outdoor_unit_model: document.getElementById('m-outdoor-model').value,
+        refrigerant_type: document.getElementById('m-refrigerant-type').value,
+        refrigerant_recovery_amount: parseFloat(document.getElementById('m-refrigerant-recovery').value) || null,
+        
+        // 室内機 交換前
+        indoor_intake_temp_before: parseFloat(document.getElementById('m-indoor-intake-temp-before').value) || null,
+        indoor_discharge_temp_before: parseFloat(document.getElementById('m-indoor-discharge-temp-before').value) || null,
+        
+        // 室外機 交換前（6回分）
+        outdoor_freq_1_before: parseFloat(document.getElementById('m-outdoor-freq-1-before').value) || null,
+        outdoor_amp_1_before: parseFloat(document.getElementById('m-outdoor-amp-1-before').value) || null,
+        outdoor_freq_2_before: parseFloat(document.getElementById('m-outdoor-freq-2-before').value) || null,
+        outdoor_amp_2_before: parseFloat(document.getElementById('m-outdoor-amp-2-before').value) || null,
+        outdoor_freq_3_before: parseFloat(document.getElementById('m-outdoor-freq-3-before').value) || null,
+        outdoor_amp_3_before: parseFloat(document.getElementById('m-outdoor-amp-3-before').value) || null,
+        outdoor_freq_4_before: parseFloat(document.getElementById('m-outdoor-freq-4-before').value) || null,
+        outdoor_amp_4_before: parseFloat(document.getElementById('m-outdoor-amp-4-before').value) || null,
+        outdoor_freq_5_before: parseFloat(document.getElementById('m-outdoor-freq-5-before').value) || null,
+        outdoor_amp_5_before: parseFloat(document.getElementById('m-outdoor-amp-5-before').value) || null,
+        outdoor_freq_6_before: parseFloat(document.getElementById('m-outdoor-freq-6-before').value) || null,
+        outdoor_amp_6_before: parseFloat(document.getElementById('m-outdoor-amp-6-before').value) || null,
+        
+        // その他温度・圧力（交換前）
+        discharge_refrigerant_temp_before: parseFloat(document.getElementById('m-discharge-refrigerant-temp-before').value) || null,
+        intake_refrigerant_temp_before: parseFloat(document.getElementById('m-intake-refrigerant-temp-before').value) || null,
+        liquid_pipe_temp_before: parseFloat(document.getElementById('m-liquid-pipe-temp-before').value) || null,
+        gas_pipe_temp_before: parseFloat(document.getElementById('m-gas-pipe-temp-before').value) || null,
+        operation_pressure_before: parseFloat(document.getElementById('m-operation-pressure-before').value) || null,
+        
+        // 室内機 交換後
+        indoor_intake_temp_after: parseFloat(document.getElementById('m-indoor-intake-temp-after').value) || null,
+        indoor_discharge_temp_after: parseFloat(document.getElementById('m-indoor-discharge-temp-after').value) || null,
+        
+        // 室外機 交換後（6回分）
+        outdoor_freq_1_after: parseFloat(document.getElementById('m-outdoor-freq-1-after').value) || null,
+        outdoor_amp_1_after: parseFloat(document.getElementById('m-outdoor-amp-1-after').value) || null,
+        outdoor_freq_2_after: parseFloat(document.getElementById('m-outdoor-freq-2-after').value) || null,
+        outdoor_amp_2_after: parseFloat(document.getElementById('m-outdoor-amp-2-after').value) || null,
+        outdoor_freq_3_after: parseFloat(document.getElementById('m-outdoor-freq-3-after').value) || null,
+        outdoor_amp_3_after: parseFloat(document.getElementById('m-outdoor-amp-3-after').value) || null,
+        outdoor_freq_4_after: parseFloat(document.getElementById('m-outdoor-freq-4-after').value) || null,
+        outdoor_amp_4_after: parseFloat(document.getElementById('m-outdoor-amp-4-after').value) || null,
+        outdoor_freq_5_after: parseFloat(document.getElementById('m-outdoor-freq-5-after').value) || null,
+        outdoor_amp_5_after: parseFloat(document.getElementById('m-outdoor-amp-5-after').value) || null,
+        outdoor_freq_6_after: parseFloat(document.getElementById('m-outdoor-freq-6-after').value) || null,
+        outdoor_amp_6_after: parseFloat(document.getElementById('m-outdoor-amp-6-after').value) || null,
+        
+        // その他温度・圧力（交換後）
+        discharge_refrigerant_temp_after: parseFloat(document.getElementById('m-discharge-refrigerant-temp-after').value) || null,
+        intake_refrigerant_temp_after: parseFloat(document.getElementById('m-intake-refrigerant-temp-after').value) || null,
+        liquid_pipe_temp_after: parseFloat(document.getElementById('m-liquid-pipe-temp-after').value) || null,
+        gas_pipe_temp_after: parseFloat(document.getElementById('m-gas-pipe-temp-after').value) || null,
+        operation_pressure_after: parseFloat(document.getElementById('m-operation-pressure-after').value) || null,
+        
+        // システム情報
+        switch_system: document.getElementById('m-switch-system').value || null,
+        equipment_type: document.getElementById('m-equipment-type').value || null,
+        notes: document.getElementById('m-notes').value || null
+    };
+    
     try {
         await axios.post('/api/measurements', data);
-        alert('測定データを登録しました');
-        showMeasurements();
+        alert('測定データを保存しました');
+        showCustomerDetail(parseInt(document.getElementById('m-customer-id').value));
     } catch (error) {
         alert('測定データの登録に失敗しました: ' + (error.response?.data?.error || error.message));
     }
