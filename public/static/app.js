@@ -1,0 +1,605 @@
+// グローバル状態
+let currentUser = null;
+let currentCustomerId = null;
+let manufacturerChart = null;
+let reductionRateChart = null;
+
+// ページ読み込み時
+document.addEventListener('DOMContentLoaded', () => {
+    // セッションストレージからユーザー情報を取得
+    const user = sessionStorage.getItem('user');
+    if (user) {
+        currentUser = JSON.parse(user);
+        showDashboard();
+    }
+});
+
+// ============================================
+// 認証関連
+// ============================================
+
+async function login() {
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    
+    try {
+        const response = await axios.post('/api/auth/login', { username, password });
+        
+        if (response.data.success) {
+            currentUser = response.data.user;
+            sessionStorage.setItem('user', JSON.stringify(currentUser));
+            showDashboard();
+        }
+    } catch (error) {
+        alert('ログインに失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+function logout() {
+    currentUser = null;
+    sessionStorage.removeItem('user');
+    hideAllSections();
+    document.getElementById('login-form').classList.remove('hidden');
+    document.getElementById('nav-links').classList.add('hidden');
+}
+
+// ============================================
+// 画面制御
+// ============================================
+
+function hideAllSections() {
+    const sections = [
+        'login-form', 'dashboard', 'customers-list', 'customer-form', 
+        'customer-detail', 'ac-form', 'measurements-list', 'measurement-form', 
+        'statistics'
+    ];
+    sections.forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+    });
+}
+
+function showDashboard() {
+    if (!currentUser) return;
+    
+    hideAllSections();
+    document.getElementById('dashboard').classList.remove('hidden');
+    document.getElementById('nav-links').classList.remove('hidden');
+    loadDashboardData();
+}
+
+function showCustomers() {
+    hideAllSections();
+    document.getElementById('customers-list').classList.remove('hidden');
+    loadCustomers();
+}
+
+function showCustomerForm() {
+    hideAllSections();
+    document.getElementById('customer-form').classList.remove('hidden');
+    clearCustomerForm();
+}
+
+function showCustomerDetail(customerId) {
+    currentCustomerId = customerId;
+    hideAllSections();
+    document.getElementById('customer-detail').classList.remove('hidden');
+    loadCustomerDetail(customerId);
+}
+
+function showAirConditionerForm() {
+    if (!currentCustomerId) {
+        alert('顧客を選択してください');
+        return;
+    }
+    hideAllSections();
+    document.getElementById('ac-form').classList.remove('hidden');
+}
+
+function backToCustomerDetail() {
+    if (currentCustomerId) {
+        showCustomerDetail(currentCustomerId);
+    } else {
+        showCustomers();
+    }
+}
+
+function showMeasurements() {
+    hideAllSections();
+    document.getElementById('measurements-list').classList.remove('hidden');
+    loadMeasurements();
+}
+
+function showMeasurementForm() {
+    hideAllSections();
+    document.getElementById('measurement-form').classList.remove('hidden');
+    loadCustomersForMeasurement();
+}
+
+function showStatistics() {
+    hideAllSections();
+    document.getElementById('statistics').classList.remove('hidden');
+    loadManufacturerStatistics();
+}
+
+// ============================================
+// ダッシュボード
+// ============================================
+
+async function loadDashboardData() {
+    try {
+        const response = await axios.get('/api/statistics');
+        const data = response.data;
+        
+        document.getElementById('stat-customers').textContent = data.totalCustomers;
+        document.getElementById('stat-acs').textContent = data.totalAirConditioners;
+        document.getElementById('stat-projects').textContent = `${data.completedProjects}/${data.totalProjects}`;
+        document.getElementById('stat-co2').innerHTML = `${Math.round(data.totalCO2Reduction)} <span class="text-lg">kg</span>`;
+        document.getElementById('stat-power').innerHTML = `${Math.round(data.totalPowerReduction)} <span class="text-lg">kWh</span>`;
+        
+        // チャート描画
+        renderManufacturerChart(data.manufacturerStats);
+    } catch (error) {
+        console.error('統計データの取得に失敗:', error);
+    }
+}
+
+function renderManufacturerChart(data) {
+    const ctx = document.getElementById('manufacturer-chart');
+    if (!ctx) return;
+    
+    if (manufacturerChart) {
+        manufacturerChart.destroy();
+    }
+    
+    const labels = data.map(m => m.manufacturer || '不明');
+    const counts = data.map(m => m.count);
+    
+    manufacturerChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'エアコン台数',
+                data: counts,
+                backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                borderColor: 'rgb(59, 130, 246)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// ============================================
+// 顧客管理
+// ============================================
+
+async function loadCustomers() {
+    try {
+        const response = await axios.get('/api/customers');
+        const customers = response.data.customers;
+        
+        const tbody = document.getElementById('customers-table-body');
+        tbody.innerHTML = '';
+        
+        customers.forEach(customer => {
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-gray-50';
+            row.innerHTML = `
+                <td class="px-6 py-4">${customer.customer_name}</td>
+                <td class="px-6 py-4">${customer.facility_name || '-'}</td>
+                <td class="px-6 py-4">${customer.power_company || '-'}</td>
+                <td class="px-6 py-4">${new Date(customer.created_at).toLocaleDateString('ja-JP')}</td>
+                <td class="px-6 py-4">
+                    <button onclick="showCustomerDetail(${customer.id})" class="text-blue-600 hover:text-blue-800 mr-2">
+                        <i class="fas fa-eye"></i> 詳細
+                    </button>
+                    <button onclick="deleteCustomer(${customer.id})" class="text-red-600 hover:text-red-800">
+                        <i class="fas fa-trash"></i> 削除
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    } catch (error) {
+        console.error('顧客一覧の取得に失敗:', error);
+    }
+}
+
+async function loadCustomerDetail(customerId) {
+    try {
+        const response = await axios.get(`/api/customers/${customerId}`);
+        const { customer, airConditioners } = response.data;
+        
+        const infoDiv = document.getElementById('customer-detail-info');
+        infoDiv.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><strong>顧客名:</strong> ${customer.customer_name}</div>
+                <div><strong>施設名:</strong> ${customer.facility_name || '-'}</div>
+                <div><strong>住所:</strong> ${customer.address || '-'}</div>
+                <div><strong>担当者:</strong> ${customer.contact_person || '-'}</div>
+                <div><strong>メール:</strong> ${customer.contact_email || '-'}</div>
+                <div><strong>電話:</strong> ${customer.contact_phone || '-'}</div>
+                <div><strong>電力会社:</strong> ${customer.power_company || '-'}</div>
+                <div><strong>契約種別:</strong> ${customer.contract_type || '-'}</div>
+                <div><strong>契約電力:</strong> ${customer.contract_power || '-'} kW</div>
+                <div><strong>基本料金:</strong> ${customer.basic_rate || '-'} 円</div>
+                <div><strong>電力単価:</strong> ${customer.power_rate || '-'} 円/kWh</div>
+            </div>
+        `;
+        
+        const listDiv = document.getElementById('air-conditioners-list');
+        if (airConditioners && airConditioners.length > 0) {
+            listDiv.innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="px-4 py-2 text-left">No</th>
+                                <th class="px-4 py-2 text-left">設置場所</th>
+                                <th class="px-4 py-2 text-left">メーカー</th>
+                                <th class="px-4 py-2 text-left">型番</th>
+                                <th class="px-4 py-2 text-left">冷媒</th>
+                                <th class="px-4 py-2 text-left">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            ${airConditioners.map(ac => `
+                                <tr>
+                                    <td class="px-4 py-2">${ac.unit_number || '-'}</td>
+                                    <td class="px-4 py-2">${ac.air_condition_location}</td>
+                                    <td class="px-4 py-2">${ac.manufacturer}</td>
+                                    <td class="px-4 py-2">${ac.outdoor_model}</td>
+                                    <td class="px-4 py-2">${ac.refrigerant_type}</td>
+                                    <td class="px-4 py-2">
+                                        <button onclick="deleteAirConditioner(${ac.id})" class="text-red-600 hover:text-red-800">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            listDiv.innerHTML = '<p class="text-gray-500">エアコン機器が登録されていません</p>';
+        }
+    } catch (error) {
+        console.error('顧客詳細の取得に失敗:', error);
+    }
+}
+
+function clearCustomerForm() {
+    document.getElementById('customer-name').value = '';
+    document.getElementById('facility-name').value = '';
+    document.getElementById('address').value = '';
+    document.getElementById('contact-person').value = '';
+    document.getElementById('contact-email').value = '';
+    document.getElementById('contact-phone').value = '';
+    document.getElementById('power-company').value = '';
+    document.getElementById('contract-type').value = '';
+    document.getElementById('contract-power').value = '';
+    document.getElementById('basic-rate').value = '';
+    document.getElementById('power-rate').value = '';
+    document.getElementById('notes').value = '';
+}
+
+async function saveCustomer() {
+    const data = {
+        customer_name: document.getElementById('customer-name').value,
+        facility_name: document.getElementById('facility-name').value,
+        address: document.getElementById('address').value,
+        contact_person: document.getElementById('contact-person').value,
+        contact_email: document.getElementById('contact-email').value,
+        contact_phone: document.getElementById('contact-phone').value,
+        power_company: document.getElementById('power-company').value,
+        contract_type: document.getElementById('contract-type').value,
+        contract_power: parseFloat(document.getElementById('contract-power').value) || null,
+        basic_rate: parseFloat(document.getElementById('basic-rate').value) || null,
+        power_rate: parseFloat(document.getElementById('power-rate').value) || null,
+        notes: document.getElementById('notes').value,
+        created_by: currentUser.id
+    };
+    
+    if (!data.customer_name) {
+        alert('顧客名を入力してください');
+        return;
+    }
+    
+    try {
+        await axios.post('/api/customers', data);
+        alert('顧客を登録しました');
+        showCustomers();
+    } catch (error) {
+        alert('顧客の登録に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+async function deleteCustomer(customerId) {
+    if (!confirm('この顧客を削除してもよろしいですか?')) return;
+    
+    try {
+        await axios.delete(`/api/customers/${customerId}`);
+        alert('顧客を削除しました');
+        loadCustomers();
+    } catch (error) {
+        alert('顧客の削除に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+// ============================================
+// エアコン機器管理
+// ============================================
+
+async function saveAirConditioner() {
+    const data = {
+        customer_id: currentCustomerId,
+        unit_number: parseInt(document.getElementById('ac-unit-number').value) || null,
+        outdoor_location: document.getElementById('ac-outdoor-location').value,
+        air_condition_location: document.getElementById('ac-location').value,
+        manufacturer: document.getElementById('ac-manufacturer').value,
+        outdoor_model: document.getElementById('ac-model').value,
+        cooling_power: parseFloat(document.getElementById('ac-cooling-power').value),
+        heating_power: parseFloat(document.getElementById('ac-heating-power').value),
+        unit_count: parseInt(document.getElementById('ac-unit-count').value) || 1,
+        compressor_rate: parseFloat(document.getElementById('ac-compressor-rate').value) || 0.35,
+        refrigerant_type: document.getElementById('ac-refrigerant-type').value,
+        refrigerant_amount: parseFloat(document.getElementById('ac-refrigerant-amount').value) || null,
+        additional_refrigerant: parseFloat(document.getElementById('ac-additional-refrigerant').value) || null,
+        cooling_hours_per_day: parseFloat(document.getElementById('ac-cooling-hours').value) || 16,
+        cooling_days_per_month: parseFloat(document.getElementById('ac-cooling-days').value) || 26,
+        cooling_months_per_year: parseFloat(document.getElementById('ac-cooling-months').value) || 5
+    };
+    
+    if (!data.air_condition_location || !data.manufacturer || !data.outdoor_model || 
+        !data.cooling_power || !data.heating_power || !data.refrigerant_type) {
+        alert('必須項目を入力してください');
+        return;
+    }
+    
+    try {
+        await axios.post('/api/air-conditioners', data);
+        alert('エアコン機器を登録しました');
+        backToCustomerDetail();
+    } catch (error) {
+        alert('エアコン機器の登録に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+async function deleteAirConditioner(acId) {
+    if (!confirm('このエアコン機器を削除してもよろしいですか?')) return;
+    
+    try {
+        await axios.delete(`/api/air-conditioners/${acId}`);
+        alert('エアコン機器を削除しました');
+        showCustomerDetail(currentCustomerId);
+    } catch (error) {
+        alert('エアコン機器の削除に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+// ============================================
+// 測定データ管理
+// ============================================
+
+async function loadMeasurements() {
+    try {
+        const response = await axios.get('/api/measurements');
+        const measurements = response.data.measurements;
+        
+        const tbody = document.getElementById('measurements-table-body');
+        tbody.innerHTML = '';
+        
+        measurements.forEach(m => {
+            const row = document.createElement('tr');
+            row.className = 'hover:bg-gray-50';
+            
+            const statusColor = m.work_status === 'completed' ? 'green' : 
+                              m.work_status === 'in_progress' ? 'yellow' : 'gray';
+            const statusText = m.work_status === 'completed' ? '完了' : 
+                             m.work_status === 'in_progress' ? '作業中' : '予定';
+            
+            row.innerHTML = `
+                <td class="px-4 py-3">${new Date(m.measurement_date).toLocaleDateString('ja-JP')}</td>
+                <td class="px-4 py-3">${m.customer_name}</td>
+                <td class="px-4 py-3">${m.air_condition_location}</td>
+                <td class="px-4 py-3">${m.manufacturer}</td>
+                <td class="px-4 py-3">${m.outdoor_model}</td>
+                <td class="px-4 py-3">${m.power_reduction_rate ? m.power_reduction_rate.toFixed(1) + '%' : '-'}</td>
+                <td class="px-4 py-3">
+                    <span class="px-2 py-1 text-xs rounded-full bg-${statusColor}-100 text-${statusColor}-800">
+                        ${statusText}
+                    </span>
+                </td>
+                <td class="px-4 py-3">
+                    <button onclick="deleteMeasurement(${m.id})" class="text-red-600 hover:text-red-800">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    } catch (error) {
+        console.error('測定データの取得に失敗:', error);
+    }
+}
+
+async function loadCustomersForMeasurement() {
+    try {
+        const response = await axios.get('/api/customers');
+        const customers = response.data.customers;
+        
+        const select = document.getElementById('m-customer-id');
+        select.innerHTML = '<option value="">選択してください</option>';
+        
+        customers.forEach(c => {
+            const option = document.createElement('option');
+            option.value = c.id;
+            option.textContent = c.customer_name;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('顧客一覧の取得に失敗:', error);
+    }
+}
+
+async function loadAirConditionersForMeasurement() {
+    const customerId = document.getElementById('m-customer-id').value;
+    if (!customerId) return;
+    
+    try {
+        const response = await axios.get(`/api/customers/${customerId}/air-conditioners`);
+        const acs = response.data.airConditioners;
+        
+        const select = document.getElementById('m-ac-id');
+        select.innerHTML = '<option value="">選択してください</option>';
+        
+        acs.forEach(ac => {
+            const option = document.createElement('option');
+            option.value = ac.id;
+            option.textContent = `${ac.air_condition_location} - ${ac.manufacturer} ${ac.outdoor_model}`;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('エアコン一覧の取得に失敗:', error);
+    }
+}
+
+async function saveMeasurement() {
+    const data = {
+        air_conditioner_id: parseInt(document.getElementById('m-ac-id').value),
+        measurement_date: document.getElementById('m-date').value,
+        work_status: document.getElementById('m-status').value,
+        before_power_consumption: parseFloat(document.getElementById('m-before-power').value) || null,
+        after_power_consumption: parseFloat(document.getElementById('m-after-power').value) || null,
+        before_temperature: parseFloat(document.getElementById('m-before-temp').value) || null,
+        after_temperature: parseFloat(document.getElementById('m-after-temp').value) || null,
+        before_pressure: parseFloat(document.getElementById('m-before-pressure').value) || null,
+        after_pressure: parseFloat(document.getElementById('m-after-pressure').value) || null,
+        notes: document.getElementById('m-notes').value,
+        measured_by: currentUser.id
+    };
+    
+    if (!data.air_conditioner_id || !data.measurement_date) {
+        alert('必須項目を入力してください');
+        return;
+    }
+    
+    try {
+        await axios.post('/api/measurements', data);
+        alert('測定データを登録しました');
+        showMeasurements();
+    } catch (error) {
+        alert('測定データの登録に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+async function deleteMeasurement(measurementId) {
+    if (!confirm('この測定データを削除してもよろしいですか?')) return;
+    
+    try {
+        await axios.delete(`/api/measurements/${measurementId}`);
+        alert('測定データを削除しました');
+        loadMeasurements();
+    } catch (error) {
+        alert('測定データの削除に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+// ============================================
+// 統計分析
+// ============================================
+
+async function loadManufacturerStatistics() {
+    try {
+        const response = await axios.get('/api/statistics/manufacturers');
+        const manufacturers = response.data.manufacturers;
+        
+        const rankingDiv = document.getElementById('manufacturer-ranking');
+        if (manufacturers && manufacturers.length > 0) {
+            rankingDiv.innerHTML = `
+                <table class="w-full">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-4 py-2 text-left">メーカー</th>
+                            <th class="px-4 py-2 text-left">測定済台数</th>
+                            <th class="px-4 py-2 text-left">平均削減率</th>
+                            <th class="px-4 py-2 text-left">最大削減率</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        ${manufacturers.map((m, i) => `
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <span class="font-bold text-lg mr-2">${i + 1}.</span>
+                                    ${m.manufacturer}
+                                </td>
+                                <td class="px-4 py-3">${m.measured_units}台</td>
+                                <td class="px-4 py-3">
+                                    <span class="font-bold text-green-600">
+                                        ${m.avg_reduction_rate ? m.avg_reduction_rate.toFixed(1) : '-'}%
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">${m.max_reduction_rate ? m.max_reduction_rate.toFixed(1) : '-'}%</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            
+            // チャート描画
+            renderReductionRateChart(manufacturers);
+        } else {
+            rankingDiv.innerHTML = '<p class="text-gray-500">測定データがありません</p>';
+        }
+    } catch (error) {
+        console.error('メーカー統計の取得に失敗:', error);
+    }
+}
+
+function renderReductionRateChart(data) {
+    const ctx = document.getElementById('reduction-rate-chart');
+    if (!ctx) return;
+    
+    if (reductionRateChart) {
+        reductionRateChart.destroy();
+    }
+    
+    const labels = data.map(m => m.manufacturer);
+    const avgRates = data.map(m => m.avg_reduction_rate || 0);
+    
+    reductionRateChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: '平均削減率 (%)',
+                data: avgRates,
+                backgroundColor: 'rgba(34, 197, 94, 0.5)',
+                borderColor: 'rgb(34, 197, 94)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
