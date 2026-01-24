@@ -1450,6 +1450,9 @@ async function createReport(reportType) {
 
 // 現状分析データを生成
 function generateCurrentAnalysisData(customer, airConditioners) {
+    // デフォルトの開始年月
+    const startMonth = '2024/10';
+    
     // デフォルトの月データ（2024/10～2025/9）
     const months = [];
     for (let i = 10; i <= 12; i++) {
@@ -1485,6 +1488,7 @@ function generateCurrentAnalysisData(customer, airConditioners) {
     const totalNonAcUsage = nonAcUsage * 12;
     
     return {
+        startMonth, // 開始年月を追加
         months,
         powerUnitPrice,
         contractPower: customer.contract_power || 1200.0,

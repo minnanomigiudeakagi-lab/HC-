@@ -2119,8 +2119,22 @@ app.get('/report/:id/edit', async (c) => {
             const months = ca.months || [];
             const monthlyUsage = ca.rate2?.monthlyUsage || [];
             
+            // 開始年月を取得（デフォルトは2024/10）
+            const startMonth = ca.startMonth || '2024/10';
+            
             return \`
                 <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">期間設定</h3>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">開始年月（YYYY/MM）</label>
+                                <input type="text" id="startMonth" value="\${startMonth}" placeholder="2024/10" class="w-full px-4 py-2 border rounded-lg" onchange="updateMonthHeaders()">
+                                <p class="text-xs text-gray-500 mt-1">例: 2024/10（以降12ヶ月分を自動生成）</p>
+                            </div>
+                        </div>
+                    </div>
+                    
                     <div>
                         <h3 class="text-lg font-bold mb-4">契約情報</h3>
                         <div class="grid grid-cols-2 gap-4">
@@ -2139,6 +2153,7 @@ app.get('/report/:id/edit', async (c) => {
                             <div>
                                 <label class="block text-sm font-medium mb-2">補正空調割合（%）</label>
                                 <input type="number" step="0.1" id="acCorrectionRate" value="\${ca.acCorrectionRate || 30.0}" class="w-full px-4 py-2 border rounded-lg">
+                                <p class="text-xs text-gray-500 mt-1">最低使用電力量該当月においても空調を使用している割合</p>
                             </div>
                         </div>
                     </div>
@@ -2148,12 +2163,12 @@ app.get('/report/:id/edit', async (c) => {
                         <div class="overflow-x-auto">
                             <table class="min-w-full border-collapse border border-gray-300">
                                 <thead>
-                                    <tr class="bg-gray-100">
+                                    <tr class="bg-gray-100" id="month-headers">
                                         \${months.map((month, i) => \`<th class="border border-gray-300 p-2 text-sm">\${month}</th>\`).join('')}
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
+                                    <tr id="usage-inputs">
                                         \${months.map((month, i) => \`
                                             <td class="border border-gray-300 p-2">
                                                 <input type="number" id="usage_\${i}" value="\${monthlyUsage[i] || 60000}" class="w-full px-2 py-1 border rounded text-right">
@@ -2169,17 +2184,67 @@ app.get('/report/:id/edit', async (c) => {
                         <h3 class="text-lg font-bold mb-4">CO2・省エネ係数</h3>
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium mb-2">CO2係数（t-CO2/kWh）</label>
+                                <label class="block text-sm font-medium mb-2">CO2削減量の係数（t-CO2/kWh）</label>
                                 <input type="number" step="0.0001" id="co2Factor" value="\${ca.co2Factor || 0.00}" class="w-full px-4 py-2 border rounded-lg">
+                                <p class="text-xs text-gray-500 mt-1">例: 0.0005（空調使用電力量にこの係数を掛けてCO2削減量を計算）</p>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-2">省エネ単価（円/kWh）</label>
+                                <label class="block text-sm font-medium mb-2">省エネ削減の単価（円/kWh）</label>
                                 <input type="number" step="0.01" id="energySavingPrice" value="\${ca.energySavingPrice || 0.00}" class="w-full px-4 py-2 border rounded-lg">
+                                <p class="text-xs text-gray-500 mt-1">例: 5.00（空調使用電力量にこの単価を掛けて省エネ削減金額を計算）</p>
                             </div>
                         </div>
                     </div>
                 </div>
             \`;
+        }
+        
+        // 月ヘッダーを更新する関数
+        function updateMonthHeaders() {
+            const startMonthInput = document.getElementById('startMonth').value;
+            const match = startMonthInput.match(/^(\\d{4})\\/(\\d{1,2})$/);
+            
+            if (!match) {
+                alert('年月の形式が正しくありません。YYYY/MM の形式で入力してください（例: 2024/10）');
+                return;
+            }
+            
+            let year = parseInt(match[1]);
+            let month = parseInt(match[2]);
+            
+            if (month < 1 || month > 12) {
+                alert('月は1〜12の範囲で入力してください');
+                return;
+            }
+            
+            // 12ヶ月分の年月を生成
+            const newMonths = [];
+            for (let i = 0; i < 12; i++) {
+                newMonths.push(\`\${year}/\${month}\`);
+                month++;
+                if (month > 12) {
+                    month = 1;
+                    year++;
+                }
+            }
+            
+            // ヘッダーを更新
+            const headersRow = document.getElementById('month-headers');
+            headersRow.innerHTML = newMonths.map(m => \`<th class="border border-gray-300 p-2 text-sm">\${m}</th>\`).join('');
+            
+            // 入力欄を更新（既存の値は保持）
+            const inputsRow = document.getElementById('usage-inputs');
+            const existingValues = [];
+            for (let i = 0; i < 12; i++) {
+                const input = document.getElementById(\`usage_\${i}\`);
+                existingValues.push(input ? input.value : '60000');
+            }
+            
+            inputsRow.innerHTML = newMonths.map((m, i) => \`
+                <td class="border border-gray-300 p-2">
+                    <input type="number" id="usage_\${i}" value="\${existingValues[i]}" class="w-full px-2 py-1 border rounded text-right">
+                </td>
+            \`).join('');
         }
         
         // 空調仕様試算の編集フォーム
@@ -2344,6 +2409,38 @@ app.get('/report/:id/edit', async (c) => {
             const data = {...reportData};
             const ca = data.currentAnalysis;
             
+            // 開始年月を取得
+            const startMonthInput = document.getElementById('startMonth').value;
+            const match = startMonthInput.match(/^(\\d{4})\\/(\\d{1,2})$/);
+            
+            if (!match) {
+                alert('年月の形式が正しくありません。YYYY/MM の形式で入力してください（例: 2024/10）');
+                throw new Error('Invalid start month format');
+            }
+            
+            let year = parseInt(match[1]);
+            let month = parseInt(match[2]);
+            
+            if (month < 1 || month > 12) {
+                alert('月は1〜12の範囲で入力してください');
+                throw new Error('Invalid month range');
+            }
+            
+            // 開始年月を保存
+            ca.startMonth = startMonthInput;
+            
+            // 12ヶ月分の年月を生成
+            const newMonths = [];
+            for (let i = 0; i < 12; i++) {
+                newMonths.push(\`\${year}/\${month}\`);
+                month++;
+                if (month > 12) {
+                    month = 1;
+                    year++;
+                }
+            }
+            ca.months = newMonths;
+            
             ca.powerUnitPrice = parseFloat(document.getElementById('powerUnitPrice').value);
             ca.contractPower = parseFloat(document.getElementById('contractPower').value);
             ca.monthlyBasicCharge = parseFloat(document.getElementById('monthlyBasicCharge').value);
@@ -2353,7 +2450,7 @@ app.get('/report/:id/edit', async (c) => {
             
             // 月別使用電力量を更新
             const monthlyUsage = [];
-            for (let i = 0; i < ca.months.length; i++) {
+            for (let i = 0; i < 12; i++) {
                 monthlyUsage.push(parseFloat(document.getElementById(\`usage_\${i}\`).value) || 0);
             }
             ca.rate2.monthlyUsage = monthlyUsage;
@@ -2371,7 +2468,7 @@ app.get('/report/:id/edit', async (c) => {
             ca.minUsage = minUsage;
             ca.nonAcUsage = nonAcUsage;
             ca.acMonthlyUsage = acMonthlyUsage;
-            ca.acMonthlyUsageFixed = ca.months.map(() => nonAcUsage);
+            ca.acMonthlyUsageFixed = newMonths.map(() => nonAcUsage);
             ca.totalAcUsage = totalAcUsage;
             ca.totalNonAcUsage = totalNonAcUsage;
             ca.acUsageRate = (totalAcUsage / totalUsage * 100).toFixed(1);
