@@ -105,17 +105,24 @@ function showAirConditionerForm() {
     hideAllSections();
     document.getElementById('ac-form').classList.remove('hidden');
     
-    // メーカードロップダウンを作成
-    const manufacturerSelect = document.getElementById('ac-manufacturer');
-    if (manufacturerSelect) {
-        manufacturerSelect.innerHTML = '<option value="">メーカーを選択してください</option>';
-        MANUFACTURERS.forEach(manufacturer => {
-            const option = document.createElement('option');
-            option.value = manufacturer;
-            option.textContent = manufacturer;
-            manufacturerSelect.appendChild(option);
-        });
-    }
+    // フォームをクリア（新規登録モード）
+    document.getElementById('ac-form-title').innerHTML = '<i class="fas fa-wind mr-2"></i>エアコン機器登録';
+    document.getElementById('ac-edit-id').value = '';
+    document.getElementById('ac-unit-number').value = '';
+    document.getElementById('ac-outdoor-location').value = '';
+    document.getElementById('ac-location').value = '';
+    document.getElementById('ac-manufacturer').value = '';
+    document.getElementById('ac-model').value = '';
+    document.getElementById('ac-cooling-power').value = '';
+    document.getElementById('ac-heating-power').value = '';
+    document.getElementById('ac-unit-count').value = '1';
+    document.getElementById('ac-compressor-rate').value = '0.35';
+    document.getElementById('ac-refrigerant-type').value = '';
+    document.getElementById('ac-refrigerant-amount').value = '';
+    document.getElementById('ac-additional-refrigerant').value = '';
+    document.getElementById('ac-cooling-hours').value = '16';
+    document.getElementById('ac-cooling-days').value = '26';
+    document.getElementById('ac-cooling-months').value = '5';
 }
 
 function backToCustomerDetail() {
@@ -384,6 +391,8 @@ async function loadCustomerDetail(customerId) {
                                 <th class="px-4 py-2 text-left">メーカー</th>
                                 <th class="px-4 py-2 text-left">型番</th>
                                 <th class="px-4 py-2 text-left">冷媒</th>
+                                <th class="px-4 py-2 text-left">測定ステータス</th>
+                                <th class="px-4 py-2 text-left">アンペア減少率</th>
                                 <th class="px-4 py-2 text-left">操作</th>
                             </tr>
                         </thead>
@@ -395,7 +404,17 @@ async function loadCustomerDetail(customerId) {
                                     <td class="px-4 py-2">${ac.manufacturer}</td>
                                     <td class="px-4 py-2">${ac.model}</td>
                                     <td class="px-4 py-2">${ac.refrigerant_type || '-'}</td>
+                                    <td class="px-4 py-2">
+                                        ${ac.has_before_measurement ? '<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">✓ 交換前</span>' : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs">- 交換前</span>'}
+                                        ${ac.has_after_measurement ? '<span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs ml-1">✓ 交換後</span>' : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs ml-1">- 交換後</span>'}
+                                    </td>
+                                    <td class="px-4 py-2">
+                                        ${ac.ampere_reduction_rate ? `<span class="font-bold text-blue-600">${ac.ampere_reduction_rate}%</span>` : '<span class="text-gray-400">-</span>'}
+                                    </td>
                                     <td class="px-4 py-2 space-x-2">
+                                        <button onclick="editAirConditioner(${ac.id})" class="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 text-xs">
+                                            <i class="fas fa-edit mr-1"></i>編集
+                                        </button>
                                         <button onclick="startMeasurementBefore(${customerId}, ${ac.id})" class="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-xs">
                                             <i class="fas fa-clipboard-check mr-1"></i>交換前測定
                                         </button>
@@ -483,6 +502,8 @@ async function deleteCustomer(customerId) {
 // ============================================
 
 async function saveAirConditioner() {
+    const editId = document.getElementById('ac-edit-id').value;
+    
     const data = {
         customer_id: currentCustomerId,
         unit_number: parseInt(document.getElementById('ac-unit-number').value) || null,
@@ -509,11 +530,53 @@ async function saveAirConditioner() {
     }
     
     try {
-        await axios.post('/api/air-conditioners', data);
-        alert('エアコン機器を登録しました');
+        if (editId) {
+            // 更新モード
+            await axios.put(`/api/air-conditioners/${editId}`, data);
+            alert('エアコン機器を更新しました');
+        } else {
+            // 新規登録モード
+            await axios.post('/api/air-conditioners', data);
+            alert('エアコン機器を登録しました');
+        }
         backToCustomerDetail();
     } catch (error) {
-        alert('エアコン機器の登録に失敗しました: ' + (error.response?.data?.error || error.message));
+        alert('エアコン機器の保存に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+async function editAirConditioner(acId) {
+    try {
+        // エアコンデータを取得
+        const response = await axios.get(`/api/air-conditioners/${acId}`);
+        const ac = response.data;
+        
+        // フォームタイトルを変更
+        document.getElementById('ac-form-title').innerHTML = '<i class="fas fa-edit mr-2"></i>エアコン機器編集';
+        
+        // フォームに値を設定
+        document.getElementById('ac-edit-id').value = ac.id;
+        document.getElementById('ac-unit-number').value = ac.unit_number || '';
+        document.getElementById('ac-outdoor-location').value = ac.location || '';
+        document.getElementById('ac-location').value = ac.ac_location || '';
+        document.getElementById('ac-manufacturer').value = ac.manufacturer || '';
+        document.getElementById('ac-model').value = ac.model || '';
+        document.getElementById('ac-cooling-power').value = ac.rated_power_cooling || '';
+        document.getElementById('ac-heating-power').value = ac.rated_power_heating || '';
+        document.getElementById('ac-unit-count').value = ac.unit_count || 1;
+        document.getElementById('ac-compressor-rate').value = ac.compressor_percentage || 0.35;
+        document.getElementById('ac-refrigerant-type').value = ac.refrigerant_type || '';
+        document.getElementById('ac-refrigerant-amount').value = ac.standard_refrigerant_amount || '';
+        document.getElementById('ac-additional-refrigerant').value = ac.additional_refrigerant_amount || '';
+        document.getElementById('ac-cooling-hours').value = ac.cooling_hours_per_day || 16;
+        document.getElementById('ac-cooling-days').value = ac.cooling_days_per_month || 26;
+        document.getElementById('ac-cooling-months').value = ac.cooling_months_per_year || 5;
+        
+        // フォームを表示
+        hideAllSections();
+        document.getElementById('ac-form').classList.remove('hidden');
+    } catch (error) {
+        alert('エアコン機器情報の取得に失敗しました: ' + (error.response?.data?.error || error.message));
     }
 }
 
@@ -750,6 +813,7 @@ async function saveMeasurementBefore() {
         
         // 基本情報
         measurement_date: document.getElementById('mb-measurement-date').value || null,
+        measurer_name: document.getElementById('mb-measurer-name').value || null,
         manufacturer: document.getElementById('mb-manufacturer').value,
         outdoor_unit_model: document.getElementById('mb-outdoor-model').value,
         refrigerant_type: document.getElementById('mb-refrigerant-type').value,
@@ -840,6 +904,7 @@ async function saveMeasurementAfter() {
         
         // 基本情報
         measurement_date: document.getElementById('ma-measurement-date').value || null,
+        measurer_name: document.getElementById('ma-measurer-name').value || null,
         manufacturer: document.getElementById('ma-manufacturer').value,
         outdoor_unit_model: document.getElementById('ma-outdoor-model').value,
         refrigerant_type: document.getElementById('ma-refrigerant-type').value,

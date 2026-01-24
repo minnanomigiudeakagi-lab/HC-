@@ -80,10 +80,34 @@ app.get('/api/customers/:id', async (c) => {
       return c.json({ error: '顧客が見つかりません' }, 404);
     }
 
-    // 関連するエアコン情報も取得
+    // 関連するエアコン情報を取得
     const { results: airConditioners } = await c.env.DB.prepare(
       'SELECT * FROM air_conditioners WHERE customer_id = ?'
     ).bind(id).all();
+
+    // 各エアコンの測定データを取得
+    for (let ac of airConditioners) {
+      // 交換前データ（avg_outdoor_amp_beforeが存在）
+      const beforeData = await c.env.DB.prepare(
+        'SELECT avg_outdoor_amp_before FROM measurements WHERE air_conditioner_id = ? AND avg_outdoor_amp_before IS NOT NULL LIMIT 1'
+      ).bind(ac.id).first();
+      
+      // 交換後データ（avg_outdoor_amp_afterが存在）
+      const afterData = await c.env.DB.prepare(
+        'SELECT avg_outdoor_amp_after FROM measurements WHERE air_conditioner_id = ? AND avg_outdoor_amp_after IS NOT NULL LIMIT 1'
+      ).bind(ac.id).first();
+      
+      ac.has_before_measurement = !!beforeData;
+      ac.has_after_measurement = !!afterData;
+      
+      // アンペア減少率を計算
+      if (beforeData && afterData && beforeData.avg_outdoor_amp_before && afterData.avg_outdoor_amp_after) {
+        const reduction = ((beforeData.avg_outdoor_amp_before - afterData.avg_outdoor_amp_after) / beforeData.avg_outdoor_amp_before) * 100;
+        ac.ampere_reduction_rate = reduction.toFixed(1);
+      } else {
+        ac.ampere_reduction_rate = null;
+      }
+    }
 
     return c.json({ customer, airConditioners });
   } catch (error) {
@@ -242,6 +266,26 @@ app.post('/api/air-conditioners', async (c) => {
   }
 });
 
+// エアコン取得（単体）
+app.get('/api/air-conditioners/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    
+    const ac = await c.env.DB.prepare(
+      'SELECT * FROM air_conditioners WHERE id = ?'
+    ).bind(id).first();
+    
+    if (!ac) {
+      return c.json({ error: 'エアコンが見つかりません' }, 404);
+    }
+    
+    return c.json(ac);
+  } catch (error) {
+    console.error('エアコン取得エラー:', error);
+    return c.json({ error: 'エアコン取得エラー', details: error.message }, 500);
+  }
+});
+
 // エアコン更新
 app.put('/api/air-conditioners/:id', async (c) => {
   try {
@@ -368,7 +412,7 @@ app.post('/api/measurements', async (c) => {
     const result = await c.env.DB.prepare(`
       INSERT INTO measurements (
         air_conditioner_id, measurement_number, status,
-        measurement_date, natural_refrigerant_type, natural_refrigerant_amount, filling_rate,
+        measurement_date, measurer_name, natural_refrigerant_type, natural_refrigerant_amount, filling_rate,
         manufacturer, outdoor_unit_model, refrigerant_type, refrigerant_recovery_amount,
         indoor_intake_temp_before, indoor_discharge_temp_before, outdoor_temp_before,
         outdoor_freq_1_before, outdoor_amp_1_before,
@@ -400,12 +444,12 @@ app.post('/api/measurements', async (c) => {
         correction_pressure_high, correction_pressure_low,
         avg_outdoor_freq_before, avg_outdoor_amp_before,
         avg_outdoor_freq_after, avg_outdoor_amp_after
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.air_conditioner_id,
       data.measurement_number || 1,
       data.status || 'completed',
-      data.measurement_date || null, data.natural_refrigerant_type || null, data.natural_refrigerant_amount || null, data.filling_rate || null,
+      data.measurement_date || null, data.measurer_name || null, data.natural_refrigerant_type || null, data.natural_refrigerant_amount || null, data.filling_rate || null,
       data.manufacturer || null, data.outdoor_unit_model || null, data.refrigerant_type || null, data.refrigerant_recovery_amount || null,
       data.indoor_intake_temp_before || null, data.indoor_discharge_temp_before || null, data.outdoor_temp_before || null,
       data.outdoor_freq_1_before || null, data.outdoor_amp_1_before || null,
@@ -925,13 +969,14 @@ app.get('/', (c) => {
             <!-- エアコン登録フォーム -->
             <div id="ac-form" class="hidden">
                 <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-3xl font-bold"><i class="fas fa-wind mr-2"></i>エアコン機器登録</h2>
+                    <h2 class="text-3xl font-bold" id="ac-form-title"><i class="fas fa-wind mr-2"></i>エアコン機器登録</h2>
                     <button onclick="backToCustomerDetail()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
                         <i class="fas fa-arrow-left mr-2"></i>戻る
                     </button>
                 </div>
                 
                 <div class="bg-white rounded-lg shadow p-6">
+                    <input type="hidden" id="ac-edit-id">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-sm font-medium mb-2">ユニット番号</label>
@@ -947,7 +992,15 @@ app.get('/', (c) => {
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">メーカー *</label>
-                            <input type="text" id="ac-manufacturer" class="w-full px-4 py-2 border rounded-lg" placeholder="ダイキン、三菱電機等">
+                            <select id="ac-manufacturer" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">メーカーを選択してください</option>
+                                <option value="ダイキン工業株式会社">ダイキン工業株式会社</option>
+                                <option value="三菱電機株式会社">三菱電機株式会社</option>
+                                <option value="パナソニック株式会社">パナソニック株式会社</option>
+                                <option value="東芝キャリア株式会社">東芝キャリア株式会社</option>
+                                <option value="日立ジョンソンコントロールズ空調株式会社">日立ジョンソンコントロールズ空調株式会社</option>
+                                <option value="三菱重工サーマルシステムズ株式会社">三菱重工サーマルシステムズ株式会社</option>
+                            </select>
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">室外機型番 *</label>
@@ -1335,6 +1388,10 @@ app.get('/', (c) => {
                             <input type="date" id="mb-measurement-date" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                         <div>
+                            <label class="block text-sm font-medium mb-2">測定者名</label>
+                            <input type="text" id="mb-measurer-name" class="w-full px-4 py-2 border rounded-lg" placeholder="測定者の名前">
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium mb-2">メーカー名</label>
                             <input type="text" id="mb-manufacturer" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
                         </div>
@@ -1520,6 +1577,10 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">測定日</label>
                             <input type="date" id="ma-measurement-date" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">測定者名</label>
+                            <input type="text" id="ma-measurer-name" class="w-full px-4 py-2 border rounded-lg" placeholder="測定者の名前">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">メーカー名</label>
