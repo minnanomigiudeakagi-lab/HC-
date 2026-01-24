@@ -368,6 +368,7 @@ app.post('/api/measurements', async (c) => {
     const result = await c.env.DB.prepare(`
       INSERT INTO measurements (
         air_conditioner_id, measurement_number, status,
+        measurement_date, natural_refrigerant_type, natural_refrigerant_amount, filling_rate,
         manufacturer, outdoor_unit_model, refrigerant_type, refrigerant_recovery_amount,
         indoor_intake_temp_before, indoor_discharge_temp_before, outdoor_temp_before,
         outdoor_freq_1_before, outdoor_amp_1_before,
@@ -399,11 +400,12 @@ app.post('/api/measurements', async (c) => {
         correction_pressure_high, correction_pressure_low,
         avg_outdoor_freq_before, avg_outdoor_amp_before,
         avg_outdoor_freq_after, avg_outdoor_amp_after
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.air_conditioner_id,
       data.measurement_number || 1,
       data.status || 'completed',
+      data.measurement_date || null, data.natural_refrigerant_type || null, data.natural_refrigerant_amount || null, data.filling_rate || null,
       data.manufacturer || null, data.outdoor_unit_model || null, data.refrigerant_type || null, data.refrigerant_recovery_amount || null,
       data.indoor_intake_temp_before || null, data.indoor_discharge_temp_before || null, data.outdoor_temp_before || null,
       data.outdoor_freq_1_before || null, data.outdoor_amp_1_before || null,
@@ -1329,6 +1331,10 @@ app.get('/', (c) => {
                     <h3 class="text-xl font-bold mb-4 border-b pb-2">基本情報</h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                         <div>
+                            <label class="block text-sm font-medium mb-2">測定日</label>
+                            <input type="date" id="mb-measurement-date" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium mb-2">メーカー名</label>
                             <input type="text" id="mb-manufacturer" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
                         </div>
@@ -1343,6 +1349,26 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">フロンガス回収量（kg）</label>
                             <input type="number" step="0.01" id="mb-refrigerant-recovery" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">自然冷媒ガス種類</label>
+                            <select id="mb-natural-refrigerant-type" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">選択してください</option>
+                                <option value="Minus 60">Minus 60</option>
+                                <option value="Minus 50">Minus 50</option>
+                                <option value="Minus 40">Minus 40</option>
+                                <option value="Minus 30">Minus 30</option>
+                                <option value="Minus 10">Minus 10</option>
+                                <option value="HC 32">HC 32</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">自然冷媒ガス封入量（kg）</label>
+                            <input type="number" step="0.01" id="mb-natural-refrigerant-amount" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">封入率（%）</label>
+                            <input type="number" step="0.1" id="mb-filling-rate" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     
@@ -1492,6 +1518,10 @@ app.get('/', (c) => {
                     <h3 class="text-xl font-bold mb-4 border-b pb-2">基本情報</h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                         <div>
+                            <label class="block text-sm font-medium mb-2">測定日</label>
+                            <input type="date" id="ma-measurement-date" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium mb-2">メーカー名</label>
                             <input type="text" id="ma-manufacturer" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
                         </div>
@@ -1506,6 +1536,26 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">フロンガス回収量（kg）</label>
                             <input type="number" step="0.01" id="ma-refrigerant-recovery" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">自然冷媒ガス種類</label>
+                            <select id="ma-natural-refrigerant-type" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">選択してください</option>
+                                <option value="Minus 60">Minus 60</option>
+                                <option value="Minus 50">Minus 50</option>
+                                <option value="Minus 40">Minus 40</option>
+                                <option value="Minus 30">Minus 30</option>
+                                <option value="Minus 10">Minus 10</option>
+                                <option value="HC 32">HC 32</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">自然冷媒ガス封入量（kg）</label>
+                            <input type="number" step="0.01" id="ma-natural-refrigerant-amount" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">封入率（%）</label>
+                            <input type="number" step="0.1" id="ma-filling-rate" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     

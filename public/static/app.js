@@ -749,10 +749,14 @@ async function saveMeasurementBefore() {
         status: 'completed',
         
         // 基本情報
+        measurement_date: document.getElementById('mb-measurement-date').value || null,
         manufacturer: document.getElementById('mb-manufacturer').value,
         outdoor_unit_model: document.getElementById('mb-outdoor-model').value,
         refrigerant_type: document.getElementById('mb-refrigerant-type').value,
         refrigerant_recovery_amount: parseFloat(document.getElementById('mb-refrigerant-recovery').value) || null,
+        natural_refrigerant_type: document.getElementById('mb-natural-refrigerant-type').value || null,
+        natural_refrigerant_amount: parseFloat(document.getElementById('mb-natural-refrigerant-amount').value) || null,
+        filling_rate: parseFloat(document.getElementById('mb-filling-rate').value) || null,
         
         // 室内機 交換前
         indoor_intake_temp_before: parseFloat(document.getElementById('mb-indoor-intake-temp').value) || null,
@@ -835,10 +839,14 @@ async function saveMeasurementAfter() {
         status: 'completed',
         
         // 基本情報
+        measurement_date: document.getElementById('ma-measurement-date').value || null,
         manufacturer: document.getElementById('ma-manufacturer').value,
         outdoor_unit_model: document.getElementById('ma-outdoor-model').value,
         refrigerant_type: document.getElementById('ma-refrigerant-type').value,
         refrigerant_recovery_amount: parseFloat(document.getElementById('ma-refrigerant-recovery').value) || null,
+        natural_refrigerant_type: document.getElementById('ma-natural-refrigerant-type').value || null,
+        natural_refrigerant_amount: parseFloat(document.getElementById('ma-natural-refrigerant-amount').value) || null,
+        filling_rate: parseFloat(document.getElementById('ma-filling-rate').value) || null,
         
         // 室内機 交換後
         indoor_intake_temp_after: parseFloat(document.getElementById('ma-indoor-intake-temp').value) || null,
