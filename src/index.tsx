@@ -377,6 +377,10 @@ app.post('/api/measurements', async (c) => {
         outdoor_freq_4_before, outdoor_amp_4_before,
         outdoor_freq_5_before, outdoor_amp_5_before,
         outdoor_freq_6_before, outdoor_amp_6_before,
+        outdoor_freq_7_before, outdoor_amp_7_before,
+        outdoor_freq_8_before, outdoor_amp_8_before,
+        outdoor_freq_9_before, outdoor_amp_9_before,
+        outdoor_freq_10_before, outdoor_amp_10_before,
         discharge_refrigerant_temp_before, intake_refrigerant_temp_before,
         liquid_pipe_temp_before, gas_pipe_temp_before, operation_pressure_before,
         indoor_intake_temp_after, indoor_discharge_temp_after,
@@ -386,10 +390,14 @@ app.post('/api/measurements', async (c) => {
         outdoor_freq_4_after, outdoor_amp_4_after,
         outdoor_freq_5_after, outdoor_amp_5_after,
         outdoor_freq_6_after, outdoor_amp_6_after,
+        outdoor_freq_7_after, outdoor_amp_7_after,
+        outdoor_freq_8_after, outdoor_amp_8_after,
+        outdoor_freq_9_after, outdoor_amp_9_after,
+        outdoor_freq_10_after, outdoor_amp_10_after,
         discharge_refrigerant_temp_after, intake_refrigerant_temp_after,
         liquid_pipe_temp_after, gas_pipe_temp_after, operation_pressure_after,
         switch_system, equipment_type, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.air_conditioner_id,
       data.measurement_number || 1,
@@ -402,6 +410,10 @@ app.post('/api/measurements', async (c) => {
       data.outdoor_freq_4_before, data.outdoor_amp_4_before,
       data.outdoor_freq_5_before, data.outdoor_amp_5_before,
       data.outdoor_freq_6_before, data.outdoor_amp_6_before,
+      data.outdoor_freq_7_before, data.outdoor_amp_7_before,
+      data.outdoor_freq_8_before, data.outdoor_amp_8_before,
+      data.outdoor_freq_9_before, data.outdoor_amp_9_before,
+      data.outdoor_freq_10_before, data.outdoor_amp_10_before,
       data.discharge_refrigerant_temp_before, data.intake_refrigerant_temp_before,
       data.liquid_pipe_temp_before, data.gas_pipe_temp_before, data.operation_pressure_before,
       data.indoor_intake_temp_after, data.indoor_discharge_temp_after,
@@ -411,6 +423,10 @@ app.post('/api/measurements', async (c) => {
       data.outdoor_freq_4_after, data.outdoor_amp_4_after,
       data.outdoor_freq_5_after, data.outdoor_amp_5_after,
       data.outdoor_freq_6_after, data.outdoor_amp_6_after,
+      data.outdoor_freq_7_after, data.outdoor_amp_7_after,
+      data.outdoor_freq_8_after, data.outdoor_amp_8_after,
+      data.outdoor_freq_9_after, data.outdoor_amp_9_after,
+      data.outdoor_freq_10_after, data.outdoor_amp_10_after,
       data.discharge_refrigerant_temp_after, data.intake_refrigerant_temp_after,
       data.liquid_pipe_temp_after, data.gas_pipe_temp_after, data.operation_pressure_after,
       data.switch_system, data.equipment_type, data.notes
@@ -1284,6 +1300,273 @@ app.get('/', (c) => {
                 </div>
             </div>
 
+            <!-- 交換前測定フォーム -->
+            <div id="measurement-form-before" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-green-700"><i class="fas fa-clipboard-check mr-2"></i>交換前測定データ登録</h2>
+                    <button onclick="backToCustomerDetail()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-arrow-left mr-2"></i>戻る
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 bg-green-50 p-4 rounded">
+                        <div><strong>顧客:</strong> <span id="mb-customer-name"></span></div>
+                        <div><strong>機器:</strong> <span id="mb-ac-info"></span></div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6">
+                    <input type="hidden" id="mb-customer-id">
+                    <input type="hidden" id="mb-ac-id">
+                    
+                    <!-- 基本情報 -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2">基本情報</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">メーカー名</label>
+                            <input type="text" id="mb-manufacturer" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">室外機型番</label>
+                            <input type="text" id="mb-outdoor-model" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">フロンガス種類</label>
+                            <input type="text" id="mb-refrigerant-type" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">フロンガス回収量（kg）</label>
+                            <input type="number" step="0.01" id="mb-refrigerant-recovery" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- 室内機データ -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-green-700">室内機データ（交換前）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吸込温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-indoor-intake-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吐出温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-indoor-discharge-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- 室外機データ（10回分・表形式） -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-green-700">室外機データ（交換前・10回測定）</h3>
+                    <div class="overflow-x-auto mb-6">
+                        <table class="w-full text-sm border-collapse border">
+                            <thead class="bg-green-100">
+                                <tr>
+                                    <th class="border px-4 py-2">回数</th>
+                                    <th class="border px-4 py-2">周波数（Hz）</th>
+                                    <th class="border px-4 py-2">電力（A）</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td class="border px-4 py-2 text-center font-medium">1回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-1" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-1" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">2回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-2" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-2" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">3回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-3" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-3" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">4回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-4" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-4" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">5回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-5" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-5" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">6回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-6" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-6" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">7回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-7" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-7" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">8回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-8" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-8" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">9回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-9" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-9" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">10回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="mb-outdoor-freq-10" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="mb-outdoor-amp-10" class="w-full px-2 py-1 border rounded"></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- その他温度・圧力データ -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6">その他温度・圧力データ（交換前）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吐出冷媒温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-discharge-refrigerant-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吸入冷媒温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-intake-refrigerant-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">液管温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-liquid-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">ガス管温度（℃）</label>
+                            <input type="number" step="0.1" id="mb-gas-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">運転圧力（MPa）</label>
+                            <input type="number" step="0.01" id="mb-operation-pressure" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- システム情報 -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6">システム情報</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">切替システム</label>
+                            <input type="text" id="mb-switch-system" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">設備タイプ</label>
+                            <input type="text" id="mb-equipment-type" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">備考</label>
+                            <textarea id="mb-notes" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- 保存ボタン -->
+                    <div class="flex gap-4 mt-6">
+                        <button onclick="saveMeasurementBefore()" class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 flex-1">
+                            <i class="fas fa-save mr-2"></i>交換前データ保存
+                        </button>
+                        <button onclick="backToCustomerDetail()" class="bg-gray-500 text-white px-6 py-3 rounded-lg hover:bg-gray-600">
+                            <i class="fas fa-times mr-2"></i>キャンセル
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 交換後測定フォーム -->
+            <div id="measurement-form-after" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-purple-700"><i class="fas fa-clipboard-check mr-2"></i>交換後測定データ登録</h2>
+                    <button onclick="backToCustomerDetail()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-arrow-left mr-2"></i>戻る
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 bg-purple-50 p-4 rounded">
+                        <div><strong>顧客:</strong> <span id="ma-customer-name"></span></div>
+                        <div><strong>機器:</strong> <span id="ma-ac-info"></span></div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6">
+                    <input type="hidden" id="ma-customer-id">
+                    <input type="hidden" id="ma-ac-id">
+                    
+                    <!-- 基本情報 -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2">基本情報</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">メーカー名</label>
+                            <input type="text" id="ma-manufacturer" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">室外機型番</label>
+                            <input type="text" id="ma-outdoor-model" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">フロンガス種類</label>
+                            <input type="text" id="ma-refrigerant-type" class="w-full px-4 py-2 border rounded-lg bg-gray-50" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">フロンガス回収量（kg）</label>
+                            <input type="number" step="0.01" id="ma-refrigerant-recovery" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- 室内機データ -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-purple-700">室内機データ（交換後）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吸込温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-indoor-intake-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吐出温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-indoor-discharge-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- 室外機データ（10回分・表形式） -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-purple-700">室外機データ（交換後・10回測定）</h3>
+                    <div class="overflow-x-auto mb-6">
+                        <table class="w-full text-sm border-collapse border">
+                            <thead class="bg-purple-100">
+                                <tr>
+                                    <th class="border px-4 py-2">回数</th>
+                                    <th class="border px-4 py-2">周波数（Hz）</th>
+                                    <th class="border px-4 py-2">電力（A）</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td class="border px-4 py-2 text-center font-medium">1回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-1" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-1" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">2回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-2" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-2" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">3回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-3" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-3" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">4回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-4" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-4" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">5回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-5" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-5" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">6回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-6" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-6" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">7回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-7" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-7" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">8回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-8" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-8" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">9回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-9" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-9" class="w-full px-2 py-1 border rounded"></td></tr>
+                                <tr><td class="border px-4 py-2 text-center font-medium">10回目</td><td class="border px-2 py-1"><input type="number" step="0.1" id="ma-outdoor-freq-10" class="w-full px-2 py-1 border rounded"></td><td class="border px-2 py-1"><input type="number" step="0.01" id="ma-outdoor-amp-10" class="w-full px-2 py-1 border rounded"></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- その他温度・圧力データ -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6">その他温度・圧力データ（交換後）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吐出冷媒温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-discharge-refrigerant-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">吸入冷媒温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-intake-refrigerant-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">液管温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-liquid-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">ガス管温度（℃）</label>
+                            <input type="number" step="0.1" id="ma-gas-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">運転圧力（MPa）</label>
+                            <input type="number" step="0.01" id="ma-operation-pressure" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                    </div>
+                    
+                    <!-- システム情報 -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6">システム情報</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">切替システム</label>
+                            <input type="text" id="ma-switch-system" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">設備タイプ</label>
+                            <input type="text" id="ma-equipment-type" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">備考</label>
+                            <textarea id="ma-notes" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- 保存ボタン -->
+                    <div class="flex gap-4 mt-6">
+                        <button onclick="saveMeasurementAfter()" class="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 flex-1">
+                            <i class="fas fa-save mr-2"></i>交換後データ保存
+                        </button>
+                        <button onclick="backToCustomerDetail()" class="bg-gray-500 text-white px-6 py-3 rounded-lg hover:bg-gray-600">
+                            <i class="fas fa-times mr-2"></i>キャンセル
+                        </button>
+                    </div>
+                </div>
+            </div>
             <!-- 統計分析 -->
             <div id="statistics" class="hidden">
                 <h2 class="text-3xl font-bold mb-6"><i class="fas fa-chart-bar mr-2"></i>統計分析</h2>
