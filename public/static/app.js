@@ -160,20 +160,22 @@ async function startMeasurementBefore(customerId, acId) {
         hideAllSections();
         document.getElementById('measurement-form-before').classList.remove('hidden');
         
-        // フォームをクリア
-        clearMeasurementFormBefore();
-        
-        // 基本情報を自動設定
-        document.getElementById('mb-customer-id').value = customerId;
-        document.getElementById('mb-ac-id').value = acId;
-        document.getElementById('mb-manufacturer').value = airConditioner.manufacturer || '';
-        document.getElementById('mb-outdoor-model').value = airConditioner.model || '';
-        document.getElementById('mb-refrigerant-type').value = airConditioner.refrigerant_type || '';
-        document.getElementById('mb-refrigerant-recovery').value = airConditioner.standard_refrigerant_amount || '';
-        
-        // 顧客名とエアコン情報を表示
-        document.getElementById('mb-customer-name').textContent = customer.name || '';
-        document.getElementById('mb-ac-info').textContent = `${airConditioner.manufacturer} ${airConditioner.model} (${airConditioner.ac_location || ''})`;
+        // DOMが表示された後にクリア
+        setTimeout(() => {
+            clearMeasurementFormBefore();
+            
+            // 基本情報を自動設定
+            document.getElementById('mb-customer-id').value = customerId;
+            document.getElementById('mb-ac-id').value = acId;
+            document.getElementById('mb-manufacturer').value = airConditioner.manufacturer || '';
+            document.getElementById('mb-outdoor-model').value = airConditioner.model || '';
+            document.getElementById('mb-refrigerant-type').value = airConditioner.refrigerant_type || '';
+            document.getElementById('mb-refrigerant-recovery').value = airConditioner.standard_refrigerant_amount || '';
+            
+            // 顧客名とエアコン情報を表示
+            document.getElementById('mb-customer-name').textContent = customer.name || '';
+            document.getElementById('mb-ac-info').textContent = `${airConditioner.manufacturer} ${airConditioner.model} (${airConditioner.ac_location || ''})`;
+        }, 0);
         
     } catch (error) {
         console.error('交換前測定開始エラー:', error);
@@ -195,20 +197,22 @@ async function startMeasurementAfter(customerId, acId) {
         hideAllSections();
         document.getElementById('measurement-form-after').classList.remove('hidden');
         
-        // フォームをクリア
-        clearMeasurementFormAfter();
-        
-        // 基本情報を自動設定
-        document.getElementById('ma-customer-id').value = customerId;
-        document.getElementById('ma-ac-id').value = acId;
-        document.getElementById('ma-manufacturer').value = airConditioner.manufacturer || '';
-        document.getElementById('ma-outdoor-model').value = airConditioner.model || '';
-        document.getElementById('ma-refrigerant-type').value = airConditioner.refrigerant_type || '';
-        document.getElementById('ma-refrigerant-recovery').value = airConditioner.standard_refrigerant_amount || '';
-        
-        // 顧客名とエアコン情報を表示
-        document.getElementById('ma-customer-name').textContent = customer.name || '';
-        document.getElementById('ma-ac-info').textContent = `${airConditioner.manufacturer} ${airConditioner.model} (${airConditioner.ac_location || ''})`;
+        // DOMが表示された後にクリア
+        setTimeout(() => {
+            clearMeasurementFormAfter();
+            
+            // 基本情報を自動設定
+            document.getElementById('ma-customer-id').value = customerId;
+            document.getElementById('ma-ac-id').value = acId;
+            document.getElementById('ma-manufacturer').value = airConditioner.manufacturer || '';
+            document.getElementById('ma-outdoor-model').value = airConditioner.model || '';
+            document.getElementById('ma-refrigerant-type').value = airConditioner.refrigerant_type || '';
+            document.getElementById('ma-refrigerant-recovery').value = airConditioner.standard_refrigerant_amount || '';
+            
+            // 顧客名とエアコン情報を表示
+            document.getElementById('ma-customer-name').textContent = customer.name || '';
+            document.getElementById('ma-ac-info').textContent = `${airConditioner.manufacturer} ${airConditioner.model} (${airConditioner.ac_location || ''})`;
+        }, 0);
         
     } catch (error) {
         console.error('交換後測定開始エラー:', error);
@@ -834,84 +838,96 @@ async function deleteMeasurement(measurementId) {
 
 // 交換前測定フォームのクリア
 function clearMeasurementFormBefore() {
+    // 安全にフィールドをクリアする関数
+    const clearField = (id) => {
+        const element = document.getElementById(id);
+        if (element) element.value = '';
+    };
+    
     // 基本情報
-    document.getElementById('mb-measurement-date').value = '';
-    document.getElementById('mb-measurer-name').value = '';
-    document.getElementById('mb-refrigerant-recovery').value = '';
-    document.getElementById('mb-natural-refrigerant-type').value = '';
-    document.getElementById('mb-natural-refrigerant-amount').value = '';
-    document.getElementById('mb-filling-rate').value = '';
+    clearField('mb-measurement-date');
+    clearField('mb-measurer-name');
+    clearField('mb-refrigerant-recovery');
+    clearField('mb-natural-refrigerant-type');
+    clearField('mb-natural-refrigerant-amount');
+    clearField('mb-filling-rate');
     
     // 室内機データ
-    document.getElementById('mb-indoor-intake-temp').value = '';
-    document.getElementById('mb-indoor-discharge-temp').value = '';
-    document.getElementById('mb-outdoor-temp').value = '';
+    clearField('mb-indoor-intake-temp');
+    clearField('mb-indoor-discharge-temp');
+    clearField('mb-outdoor-temp');
     
     // 室外機データ（10回分）
     for (let i = 1; i <= 10; i++) {
-        document.getElementById(`mb-outdoor-freq-${i}`).value = '';
-        document.getElementById(`mb-outdoor-amp-${i}`).value = '';
+        clearField(`mb-outdoor-freq-${i}`);
+        clearField(`mb-outdoor-amp-${i}`);
     }
     
     // その他測定データ
-    document.getElementById('mb-discharge-refrigerant-temp').value = '';
-    document.getElementById('mb-intake-refrigerant-temp').value = '';
-    document.getElementById('mb-liquid-pipe-temp').value = '';
-    document.getElementById('mb-gas-pipe-temp').value = '';
-    document.getElementById('mb-operation-pressure').value = '';
-    document.getElementById('mb-operation-pressure-low').value = '';
+    clearField('mb-discharge-refrigerant-temp');
+    clearField('mb-intake-refrigerant-temp');
+    clearField('mb-liquid-pipe-temp');
+    clearField('mb-gas-pipe-temp');
+    clearField('mb-operation-pressure');
+    clearField('mb-operation-pressure-low');
     
     // システム情報
-    document.getElementById('mb-correction-pressure-high').value = '';
-    document.getElementById('mb-correction-pressure-low').value = '';
-    document.getElementById('mb-switch-system').value = '';
-    document.getElementById('mb-equipment-type').value = '';
-    document.getElementById('mb-notes').value = '';
+    clearField('mb-correction-pressure-high');
+    clearField('mb-correction-pressure-low');
+    clearField('mb-switch-system');
+    clearField('mb-equipment-type');
+    clearField('mb-notes');
     
     // 平均値
-    document.getElementById('mb-avg-freq').value = '';
-    document.getElementById('mb-avg-amp').value = '';
+    clearField('mb-avg-freq');
+    clearField('mb-avg-amp');
 }
 
 // 交換後測定フォームのクリア
 function clearMeasurementFormAfter() {
+    // 安全にフィールドをクリアする関数
+    const clearField = (id) => {
+        const element = document.getElementById(id);
+        if (element) element.value = '';
+    };
+    
     // 基本情報
-    document.getElementById('ma-measurement-date').value = '';
-    document.getElementById('ma-measurer-name').value = '';
-    document.getElementById('ma-refrigerant-recovery').value = '';
-    document.getElementById('ma-natural-refrigerant-type').value = '';
-    document.getElementById('ma-natural-refrigerant-amount').value = '';
-    document.getElementById('ma-filling-rate').value = '';
+    clearField('ma-measurement-date');
+    clearField('ma-measurer-name');
+    clearField('ma-refrigerant-recovery');
+    clearField('ma-natural-refrigerant-type');
+    clearField('ma-natural-refrigerant-amount');
+    clearField('ma-filling-rate');
     
     // 室内機データ
-    document.getElementById('ma-indoor-intake-temp').value = '';
-    document.getElementById('ma-indoor-discharge-temp').value = '';
-    document.getElementById('ma-outdoor-temp').value = '';
+    clearField('ma-indoor-intake-temp');
+    clearField('ma-indoor-discharge-temp');
+    clearField('ma-outdoor-temp');
     
     // 室外機データ（10回分）
     for (let i = 1; i <= 10; i++) {
-        document.getElementById(`ma-outdoor-freq-${i}`).value = '';
-        document.getElementById(`ma-outdoor-amp-${i}`).value = '';
+        clearField(`ma-outdoor-freq-${i}`);
+        clearField(`ma-outdoor-amp-${i}`);
     }
     
     // その他測定データ
-    document.getElementById('ma-discharge-refrigerant-temp').value = '';
-    document.getElementById('ma-intake-refrigerant-temp').value = '';
-    document.getElementById('ma-liquid-pipe-temp').value = '';
-    document.getElementById('ma-gas-pipe-temp').value = '';
-    document.getElementById('ma-operation-pressure').value = '';
-    document.getElementById('ma-operation-pressure-low').value = '';
+    clearField('ma-discharge-refrigerant-temp');
+    clearField('ma-intake-refrigerant-temp');
+    clearField('ma-liquid-pipe-temp');
+    clearField('ma-gas-pipe-temp');
+    clearField('ma-operation-pressure');
+    clearField('ma-operation-pressure-low');
     
     // システム情報
-    document.getElementById('ma-correction-pressure-high').value = '';
-    document.getElementById('ma-correction-pressure-low').value = '';
-    document.getElementById('ma-switch-system').value = '';
-    document.getElementById('ma-equipment-type').value = '';
-    document.getElementById('ma-notes').value = '';
+    clearField('ma-correction-pressure-high');
+    clearField('ma-correction-pressure-low');
+    clearField('ma-switch-system');
+    clearField('ma-equipment-type');
+    clearField('ma-notes');
     
     // 平均値
-    document.getElementById('ma-avg-freq').value = '';
-    document.getElementById('ma-avg-amp').value = '';
+    clearField('ma-avg-freq');
+    clearField('ma-avg-amp');
 }
 
 // 平均値を計算（空の値を除外）
