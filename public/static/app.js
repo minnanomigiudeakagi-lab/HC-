@@ -711,11 +711,36 @@ async function deleteMeasurement(measurementId) {
     }
 }
 
+// 平均値を計算（空の値を除外）
+function calculateAverage(prefix, fieldName, count = 10) {
+    const values = [];
+    for (let i = 1; i <= count; i++) {
+        const value = parseFloat(document.getElementById(`${prefix}-${fieldName}-${i}`).value);
+        if (!isNaN(value) && value !== null) {
+            values.push(value);
+        }
+    }
+    if (values.length === 0) return null;
+    return values.reduce((sum, val) => sum + val, 0) / values.length;
+}
+
 async function saveMeasurementBefore() {
     const acId = parseInt(document.getElementById('mb-ac-id').value);
     if (!acId) {
         alert('エアコンが選択されていません');
         return;
+    }
+    
+    // 平均値を計算
+    const avgFreq = calculateAverage('mb', 'outdoor-freq', 10);
+    const avgAmp = calculateAverage('mb', 'outdoor-amp', 10);
+    
+    // 平均値を表示（小数点2桁）
+    if (avgFreq !== null) {
+        document.getElementById('mb-avg-freq').value = avgFreq.toFixed(2);
+    }
+    if (avgAmp !== null) {
+        document.getElementById('mb-avg-amp').value = avgAmp.toFixed(2);
     }
     
     const data = {
@@ -732,6 +757,7 @@ async function saveMeasurementBefore() {
         // 室内機 交換前
         indoor_intake_temp_before: parseFloat(document.getElementById('mb-indoor-intake-temp').value) || null,
         indoor_discharge_temp_before: parseFloat(document.getElementById('mb-indoor-discharge-temp').value) || null,
+        outdoor_temp_before: parseFloat(document.getElementById('mb-outdoor-temp').value) || null,
         
         // 室外機 交換前（10回分）
         outdoor_freq_1_before: parseFloat(document.getElementById('mb-outdoor-freq-1').value) || null,
@@ -760,12 +786,19 @@ async function saveMeasurementBefore() {
         intake_refrigerant_temp_before: parseFloat(document.getElementById('mb-intake-refrigerant-temp').value) || null,
         liquid_pipe_temp_before: parseFloat(document.getElementById('mb-liquid-pipe-temp').value) || null,
         gas_pipe_temp_before: parseFloat(document.getElementById('mb-gas-pipe-temp').value) || null,
-        operation_pressure_before: parseFloat(document.getElementById('mb-operation-pressure').value) || null,
+        operation_pressure_before: parseFloat(document.getElementById('mb-operation-pressure-high').value) || null,
+        operation_pressure_low_before: parseFloat(document.getElementById('mb-operation-pressure-low').value) || null,
         
         // システム情報
         switch_system: document.getElementById('mb-switch-system').value || null,
         equipment_type: document.getElementById('mb-equipment-type').value || null,
-        notes: document.getElementById('mb-notes').value || null
+        correction_pressure_high: parseFloat(document.getElementById('mb-correction-pressure-high').value) || null,
+        correction_pressure_low: parseFloat(document.getElementById('mb-correction-pressure-low').value) || null,
+        notes: document.getElementById('mb-notes').value || null,
+        
+        // 平均値
+        avg_outdoor_freq_before: avgFreq,
+        avg_outdoor_amp_before: avgAmp
     };
     
     try {
@@ -784,6 +817,18 @@ async function saveMeasurementAfter() {
         return;
     }
     
+    // 平均値を計算
+    const avgFreq = calculateAverage('ma', 'outdoor-freq', 10);
+    const avgAmp = calculateAverage('ma', 'outdoor-amp', 10);
+    
+    // 平均値を表示（小数点2桁）
+    if (avgFreq !== null) {
+        document.getElementById('ma-avg-freq').value = avgFreq.toFixed(2);
+    }
+    if (avgAmp !== null) {
+        document.getElementById('ma-avg-amp').value = avgAmp.toFixed(2);
+    }
+    
     const data = {
         air_conditioner_id: acId,
         measurement_number: 1,
@@ -798,6 +843,7 @@ async function saveMeasurementAfter() {
         // 室内機 交換後
         indoor_intake_temp_after: parseFloat(document.getElementById('ma-indoor-intake-temp').value) || null,
         indoor_discharge_temp_after: parseFloat(document.getElementById('ma-indoor-discharge-temp').value) || null,
+        outdoor_temp_after: parseFloat(document.getElementById('ma-outdoor-temp').value) || null,
         
         // 室外機 交換後（10回分）
         outdoor_freq_1_after: parseFloat(document.getElementById('ma-outdoor-freq-1').value) || null,
@@ -826,12 +872,19 @@ async function saveMeasurementAfter() {
         intake_refrigerant_temp_after: parseFloat(document.getElementById('ma-intake-refrigerant-temp').value) || null,
         liquid_pipe_temp_after: parseFloat(document.getElementById('ma-liquid-pipe-temp').value) || null,
         gas_pipe_temp_after: parseFloat(document.getElementById('ma-gas-pipe-temp').value) || null,
-        operation_pressure_after: parseFloat(document.getElementById('ma-operation-pressure').value) || null,
+        operation_pressure_after: parseFloat(document.getElementById('ma-operation-pressure-high').value) || null,
+        operation_pressure_low_after: parseFloat(document.getElementById('ma-operation-pressure-low').value) || null,
         
         // システム情報
         switch_system: document.getElementById('ma-switch-system').value || null,
         equipment_type: document.getElementById('ma-equipment-type').value || null,
-        notes: document.getElementById('ma-notes').value || null
+        correction_pressure_high: parseFloat(document.getElementById('ma-correction-pressure-high').value) || null,
+        correction_pressure_low: parseFloat(document.getElementById('ma-correction-pressure-low').value) || null,
+        notes: document.getElementById('ma-notes').value || null,
+        
+        // 平均値
+        avg_outdoor_freq_after: avgFreq,
+        avg_outdoor_amp_after: avgAmp
     };
     
     try {

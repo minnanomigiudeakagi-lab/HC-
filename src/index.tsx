@@ -364,13 +364,12 @@ app.post('/api/measurements', async (c) => {
   try {
     const data = await c.req.json();
     console.log('受信した測定データのキー数:', Object.keys(data).length);
-    console.log('受信した測定データ:', JSON.stringify(data, null, 2));
     
     const result = await c.env.DB.prepare(`
       INSERT INTO measurements (
         air_conditioner_id, measurement_number, status,
         manufacturer, outdoor_unit_model, refrigerant_type, refrigerant_recovery_amount,
-        indoor_intake_temp_before, indoor_discharge_temp_before,
+        indoor_intake_temp_before, indoor_discharge_temp_before, outdoor_temp_before,
         outdoor_freq_1_before, outdoor_amp_1_before,
         outdoor_freq_2_before, outdoor_amp_2_before,
         outdoor_freq_3_before, outdoor_amp_3_before,
@@ -382,8 +381,8 @@ app.post('/api/measurements', async (c) => {
         outdoor_freq_9_before, outdoor_amp_9_before,
         outdoor_freq_10_before, outdoor_amp_10_before,
         discharge_refrigerant_temp_before, intake_refrigerant_temp_before,
-        liquid_pipe_temp_before, gas_pipe_temp_before, operation_pressure_before,
-        indoor_intake_temp_after, indoor_discharge_temp_after,
+        liquid_pipe_temp_before, gas_pipe_temp_before, operation_pressure_before, operation_pressure_low_before,
+        indoor_intake_temp_after, indoor_discharge_temp_after, outdoor_temp_after,
         outdoor_freq_1_after, outdoor_amp_1_after,
         outdoor_freq_2_after, outdoor_amp_2_after,
         outdoor_freq_3_after, outdoor_amp_3_after,
@@ -395,41 +394,47 @@ app.post('/api/measurements', async (c) => {
         outdoor_freq_9_after, outdoor_amp_9_after,
         outdoor_freq_10_after, outdoor_amp_10_after,
         discharge_refrigerant_temp_after, intake_refrigerant_temp_after,
-        liquid_pipe_temp_after, gas_pipe_temp_after, operation_pressure_after,
-        switch_system, equipment_type, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        liquid_pipe_temp_after, gas_pipe_temp_after, operation_pressure_after, operation_pressure_low_after,
+        switch_system, equipment_type, notes,
+        correction_pressure_high, correction_pressure_low,
+        avg_outdoor_freq_before, avg_outdoor_amp_before,
+        avg_outdoor_freq_after, avg_outdoor_amp_after
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.air_conditioner_id,
       data.measurement_number || 1,
       data.status || 'completed',
-      data.manufacturer, data.outdoor_unit_model, data.refrigerant_type, data.refrigerant_recovery_amount,
-      data.indoor_intake_temp_before, data.indoor_discharge_temp_before,
-      data.outdoor_freq_1_before, data.outdoor_amp_1_before,
-      data.outdoor_freq_2_before, data.outdoor_amp_2_before,
-      data.outdoor_freq_3_before, data.outdoor_amp_3_before,
-      data.outdoor_freq_4_before, data.outdoor_amp_4_before,
-      data.outdoor_freq_5_before, data.outdoor_amp_5_before,
-      data.outdoor_freq_6_before, data.outdoor_amp_6_before,
-      data.outdoor_freq_7_before, data.outdoor_amp_7_before,
-      data.outdoor_freq_8_before, data.outdoor_amp_8_before,
-      data.outdoor_freq_9_before, data.outdoor_amp_9_before,
-      data.outdoor_freq_10_before, data.outdoor_amp_10_before,
-      data.discharge_refrigerant_temp_before, data.intake_refrigerant_temp_before,
-      data.liquid_pipe_temp_before, data.gas_pipe_temp_before, data.operation_pressure_before,
-      data.indoor_intake_temp_after, data.indoor_discharge_temp_after,
-      data.outdoor_freq_1_after, data.outdoor_amp_1_after,
-      data.outdoor_freq_2_after, data.outdoor_amp_2_after,
-      data.outdoor_freq_3_after, data.outdoor_amp_3_after,
-      data.outdoor_freq_4_after, data.outdoor_amp_4_after,
-      data.outdoor_freq_5_after, data.outdoor_amp_5_after,
-      data.outdoor_freq_6_after, data.outdoor_amp_6_after,
-      data.outdoor_freq_7_after, data.outdoor_amp_7_after,
-      data.outdoor_freq_8_after, data.outdoor_amp_8_after,
-      data.outdoor_freq_9_after, data.outdoor_amp_9_after,
-      data.outdoor_freq_10_after, data.outdoor_amp_10_after,
-      data.discharge_refrigerant_temp_after, data.intake_refrigerant_temp_after,
-      data.liquid_pipe_temp_after, data.gas_pipe_temp_after, data.operation_pressure_after,
-      data.switch_system, data.equipment_type, data.notes
+      data.manufacturer || null, data.outdoor_unit_model || null, data.refrigerant_type || null, data.refrigerant_recovery_amount || null,
+      data.indoor_intake_temp_before || null, data.indoor_discharge_temp_before || null, data.outdoor_temp_before || null,
+      data.outdoor_freq_1_before || null, data.outdoor_amp_1_before || null,
+      data.outdoor_freq_2_before || null, data.outdoor_amp_2_before || null,
+      data.outdoor_freq_3_before || null, data.outdoor_amp_3_before || null,
+      data.outdoor_freq_4_before || null, data.outdoor_amp_4_before || null,
+      data.outdoor_freq_5_before || null, data.outdoor_amp_5_before || null,
+      data.outdoor_freq_6_before || null, data.outdoor_amp_6_before || null,
+      data.outdoor_freq_7_before || null, data.outdoor_amp_7_before || null,
+      data.outdoor_freq_8_before || null, data.outdoor_amp_8_before || null,
+      data.outdoor_freq_9_before || null, data.outdoor_amp_9_before || null,
+      data.outdoor_freq_10_before || null, data.outdoor_amp_10_before || null,
+      data.discharge_refrigerant_temp_before || null, data.intake_refrigerant_temp_before || null,
+      data.liquid_pipe_temp_before || null, data.gas_pipe_temp_before || null, data.operation_pressure_before || null, data.operation_pressure_low_before || null,
+      data.indoor_intake_temp_after || null, data.indoor_discharge_temp_after || null, data.outdoor_temp_after || null,
+      data.outdoor_freq_1_after || null, data.outdoor_amp_1_after || null,
+      data.outdoor_freq_2_after || null, data.outdoor_amp_2_after || null,
+      data.outdoor_freq_3_after || null, data.outdoor_amp_3_after || null,
+      data.outdoor_freq_4_after || null, data.outdoor_amp_4_after || null,
+      data.outdoor_freq_5_after || null, data.outdoor_amp_5_after || null,
+      data.outdoor_freq_6_after || null, data.outdoor_amp_6_after || null,
+      data.outdoor_freq_7_after || null, data.outdoor_amp_7_after || null,
+      data.outdoor_freq_8_after || null, data.outdoor_amp_8_after || null,
+      data.outdoor_freq_9_after || null, data.outdoor_amp_9_after || null,
+      data.outdoor_freq_10_after || null, data.outdoor_amp_10_after || null,
+      data.discharge_refrigerant_temp_after || null, data.intake_refrigerant_temp_after || null,
+      data.liquid_pipe_temp_after || null, data.gas_pipe_temp_after || null, data.operation_pressure_after || null, data.operation_pressure_low_after || null,
+      data.switch_system || null, data.equipment_type || null, data.notes || null,
+      data.correction_pressure_high || null, data.correction_pressure_low || null,
+      data.avg_outdoor_freq_before || null, data.avg_outdoor_amp_before || null,
+      data.avg_outdoor_freq_after || null, data.avg_outdoor_amp_after || null
     ).run();
 
     return c.json({ success: true, id: result.meta.last_row_id });
@@ -1343,7 +1348,7 @@ app.get('/', (c) => {
                     
                     <!-- 室内機データ -->
                     <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-green-700">室内機データ（交換前）</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                         <div>
                             <label class="block text-sm font-medium mb-2">吸込温度（℃）</label>
                             <input type="number" step="0.1" id="mb-indoor-intake-temp" class="w-full px-4 py-2 border rounded-lg">
@@ -1351,6 +1356,10 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">吐出温度（℃）</label>
                             <input type="number" step="0.1" id="mb-indoor-discharge-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">外気温（℃）</label>
+                            <input type="number" step="0.1" id="mb-outdoor-temp" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     
@@ -1400,8 +1409,12 @@ app.get('/', (c) => {
                             <input type="number" step="0.1" id="mb-gas-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium mb-2">運転圧力（MPa）</label>
-                            <input type="number" step="0.01" id="mb-operation-pressure" class="w-full px-4 py-2 border rounded-lg">
+                            <label class="block text-sm font-medium mb-2">高圧（MPa）</label>
+                            <input type="number" step="0.01" id="mb-operation-pressure-high" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">低圧（MPa）</label>
+                            <input type="number" step="0.01" id="mb-operation-pressure-low" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     
@@ -1416,9 +1429,30 @@ app.get('/', (c) => {
                             <label class="block text-sm font-medium mb-2">設備タイプ</label>
                             <input type="text" id="mb-equipment-type" class="w-full px-4 py-2 border rounded-lg">
                         </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">※マルチエアコン交換時の補正圧力（高圧）（MPa）</label>
+                            <input type="number" step="0.01" id="mb-correction-pressure-high" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">※マルチエアコン交換時の補正圧力（低圧）（MPa）</label>
+                            <input type="number" step="0.01" id="mb-correction-pressure-low" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
                         <div class="md:col-span-2">
                             <label class="block text-sm font-medium mb-2">備考</label>
                             <textarea id="mb-notes" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- 平均値（自動計算） -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-blue-700">測定平均値（自動計算）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-blue-50 p-4 rounded">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">平均周波数（Hz）</label>
+                            <input type="number" step="0.1" id="mb-avg-freq" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">平均電力（A）</label>
+                            <input type="number" step="0.01" id="mb-avg-amp" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                         </div>
                     </div>
                     
@@ -1477,7 +1511,7 @@ app.get('/', (c) => {
                     
                     <!-- 室内機データ -->
                     <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-purple-700">室内機データ（交換後）</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                         <div>
                             <label class="block text-sm font-medium mb-2">吸込温度（℃）</label>
                             <input type="number" step="0.1" id="ma-indoor-intake-temp" class="w-full px-4 py-2 border rounded-lg">
@@ -1485,6 +1519,10 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">吐出温度（℃）</label>
                             <input type="number" step="0.1" id="ma-indoor-discharge-temp" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">外気温（℃）</label>
+                            <input type="number" step="0.1" id="ma-outdoor-temp" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     
@@ -1534,8 +1572,12 @@ app.get('/', (c) => {
                             <input type="number" step="0.1" id="ma-gas-pipe-temp" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium mb-2">運転圧力（MPa）</label>
-                            <input type="number" step="0.01" id="ma-operation-pressure" class="w-full px-4 py-2 border rounded-lg">
+                            <label class="block text-sm font-medium mb-2">高圧（MPa）</label>
+                            <input type="number" step="0.01" id="ma-operation-pressure-high" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">低圧（MPa）</label>
+                            <input type="number" step="0.01" id="ma-operation-pressure-low" class="w-full px-4 py-2 border rounded-lg">
                         </div>
                     </div>
                     
@@ -1550,9 +1592,30 @@ app.get('/', (c) => {
                             <label class="block text-sm font-medium mb-2">設備タイプ</label>
                             <input type="text" id="ma-equipment-type" class="w-full px-4 py-2 border rounded-lg">
                         </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">※マルチエアコン交換時の補正圧力（高圧）（MPa）</label>
+                            <input type="number" step="0.01" id="ma-correction-pressure-high" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">※マルチエアコン交換時の補正圧力（低圧）（MPa）</label>
+                            <input type="number" step="0.01" id="ma-correction-pressure-low" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
                         <div class="md:col-span-2">
                             <label class="block text-sm font-medium mb-2">備考</label>
                             <textarea id="ma-notes" rows="3" class="w-full px-4 py-2 border rounded-lg"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- 平均値（自動計算） -->
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2 mt-6 text-blue-700">測定平均値（自動計算）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-blue-50 p-4 rounded">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">平均周波数（Hz）</label>
+                            <input type="number" step="0.1" id="ma-avg-freq" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">平均電力（A）</label>
+                            <input type="number" step="0.01" id="ma-avg-amp" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                         </div>
                     </div>
                     
