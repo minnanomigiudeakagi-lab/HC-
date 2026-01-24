@@ -98,29 +98,29 @@ app.post('/api/customers', async (c) => {
     
     const result = await c.env.DB.prepare(`
       INSERT INTO customers (
-        customer_name, facility_name, address, contact_person, 
-        contact_email, contact_phone, power_company, contract_type,
-        contract_power, basic_rate, power_rate, notes, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        name, facility_name, contact_person, phone, email, address,
+        power_company, power_contract_type, monthly_basic_charge,
+        power_unit_price, demand_charge, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
-      data.customer_name,
+      data.name || data.customer_name,
       data.facility_name || null,
-      data.address || null,
       data.contact_person || null,
-      data.contact_email || null,
-      data.contact_phone || null,
+      data.phone || data.contact_phone || null,
+      data.email || data.contact_email || null,
+      data.address || null,
       data.power_company || null,
-      data.contract_type || null,
-      data.contract_power || null,
-      data.basic_rate || null,
-      data.power_rate || null,
-      data.notes || null,
-      data.created_by || 1
+      data.power_contract_type || data.contract_type || null,
+      data.monthly_basic_charge || data.basic_rate || 0,
+      data.power_unit_price || data.power_rate || 30,
+      data.demand_charge || 0,
+      data.notes || null
     ).run();
 
     return c.json({ success: true, id: result.meta.last_row_id });
   } catch (error) {
-    return c.json({ error: '顧客作成エラー' }, 500);
+    console.error('顧客作成エラー:', error);
+    return c.json({ error: '顧客作成エラー', details: error.message }, 500);
   }
 });
 
@@ -132,24 +132,25 @@ app.put('/api/customers/:id', async (c) => {
     
     await c.env.DB.prepare(`
       UPDATE customers SET
-        customer_name = ?, facility_name = ?, address = ?, 
-        contact_person = ?, contact_email = ?, contact_phone = ?,
-        power_company = ?, contract_type = ?, contract_power = ?,
-        basic_rate = ?, power_rate = ?, notes = ?,
+        name = ?, facility_name = ?, contact_person = ?,
+        phone = ?, email = ?, address = ?,
+        power_company = ?, power_contract_type = ?,
+        monthly_basic_charge = ?, power_unit_price = ?,
+        demand_charge = ?, notes = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
-      data.customer_name,
+      data.name || data.customer_name,
       data.facility_name || null,
-      data.address || null,
       data.contact_person || null,
-      data.contact_email || null,
-      data.contact_phone || null,
+      data.phone || data.contact_phone || null,
+      data.email || data.contact_email || null,
+      data.address || null,
       data.power_company || null,
-      data.contract_type || null,
-      data.contract_power || null,
-      data.basic_rate || null,
-      data.power_rate || null,
+      data.power_contract_type || data.contract_type || null,
+      data.monthly_basic_charge || data.basic_rate || 0,
+      data.power_unit_price || data.power_rate || 30,
+      data.demand_charge || 0,
       data.notes || null,
       id
     ).run();
