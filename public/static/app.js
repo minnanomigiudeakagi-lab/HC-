@@ -146,6 +146,166 @@ function showMeasurementForm() {
 }
 
 // 測定開始（顧客とエアコンを自動設定）
+// 測定データの表示
+async function viewMeasurement(acId, type) {
+    try {
+        const response = await axios.get(`/api/measurements/ac/${acId}/${type}`);
+        const data = response.data;
+        
+        // モーダルの内容を作成
+        const typeLabel = type === 'before' ? '交換前' : '交換後';
+        const typeColor = type === 'before' ? 'green' : 'purple';
+        
+        let content = `
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="closeModal(event)">
+                <div class="bg-white rounded-lg shadow-xl max-w-4xl max-h-[90vh] overflow-y-auto p-6" onclick="event.stopPropagation()">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-2xl font-bold text-${typeColor}-700">
+                            <i class="fas fa-clipboard-check mr-2"></i>${typeLabel}測定データ
+                        </h3>
+                        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times text-2xl"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <!-- 基本情報 -->
+                        <div class="bg-gray-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg">基本情報</h4>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div><span class="font-semibold">測定日:</span> ${data.measurement_date || '-'}</div>
+                                <div><span class="font-semibold">測定者:</span> ${data.measurer_name || '-'}</div>
+                                <div><span class="font-semibold">メーカー:</span> ${data.manufacturer || '-'}</div>
+                                <div><span class="font-semibold">室外機型番:</span> ${data.outdoor_unit_model || '-'}</div>
+                                <div><span class="font-semibold">フロンガス種類:</span> ${data.refrigerant_type || '-'}</div>
+                                <div><span class="font-semibold">フロンガス回収量:</span> ${data.refrigerant_recovery_amount || '-'} kg</div>
+                                <div><span class="font-semibold">自然冷媒種類:</span> ${data.natural_refrigerant_type || '-'}</div>
+                                <div><span class="font-semibold">自然冷媒封入量:</span> ${data.natural_refrigerant_amount || '-'} kg</div>
+                                <div><span class="font-semibold">封入率:</span> ${data.filling_rate || '-'} %</div>
+                            </div>
+                        </div>
+                        
+                        <!-- 室内機データ -->
+                        <div class="bg-gray-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg">室内機データ</h4>
+                            <div class="grid grid-cols-3 gap-2 text-sm">
+                                ${type === 'before' ? `
+                                    <div><span class="font-semibold">吸込温度:</span> ${data.indoor_intake_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">吐出温度:</span> ${data.indoor_discharge_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">外気温:</span> ${data.outdoor_temp_before || '-'} ℃</div>
+                                ` : `
+                                    <div><span class="font-semibold">吸込温度:</span> ${data.indoor_intake_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">吐出温度:</span> ${data.indoor_discharge_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">外気温:</span> ${data.outdoor_temp_after || '-'} ℃</div>
+                                `}
+                            </div>
+                        </div>
+                        
+                        <!-- 室外機データ（10回分） -->
+                        <div class="bg-gray-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg">室外機データ（10回測定）</h4>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm border-collapse border">
+                                    <thead class="bg-gray-200">
+                                        <tr>
+                                            <th class="border px-2 py-1">回数</th>
+                                            <th class="border px-2 py-1">周波数(Hz)</th>
+                                            <th class="border px-2 py-1">電力(A)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${Array.from({length: 10}, (_, i) => i + 1).map(i => {
+                                            const freq = type === 'before' ? data[`outdoor_freq_${i}_before`] : data[`outdoor_freq_${i}_after`];
+                                            const amp = type === 'before' ? data[`outdoor_amp_${i}_before`] : data[`outdoor_amp_${i}_after`];
+                                            if (!freq && !amp) return '';
+                                            return `
+                                                <tr>
+                                                    <td class="border px-2 py-1 text-center">${i}回目</td>
+                                                    <td class="border px-2 py-1 text-center">${freq || '-'}</td>
+                                                    <td class="border px-2 py-1 text-center">${amp || '-'}</td>
+                                                </tr>
+                                            `;
+                                        }).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <!-- その他測定データ -->
+                        <div class="bg-gray-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg">その他測定データ</h4>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                ${type === 'before' ? `
+                                    <div><span class="font-semibold">吐出冷媒温度:</span> ${data.discharge_refrigerant_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">吸入冷媒温度:</span> ${data.intake_refrigerant_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">液管温度:</span> ${data.liquid_pipe_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">ガス管温度:</span> ${data.gas_pipe_temp_before || '-'} ℃</div>
+                                    <div><span class="font-semibold">運転圧力(高圧):</span> ${data.operation_pressure_before || '-'} MPa</div>
+                                    <div><span class="font-semibold">運転圧力(低圧):</span> ${data.operation_pressure_low_before || '-'} MPa</div>
+                                ` : `
+                                    <div><span class="font-semibold">吐出冷媒温度:</span> ${data.discharge_refrigerant_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">吸入冷媒温度:</span> ${data.intake_refrigerant_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">液管温度:</span> ${data.liquid_pipe_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">ガス管温度:</span> ${data.gas_pipe_temp_after || '-'} ℃</div>
+                                    <div><span class="font-semibold">運転圧力(高圧):</span> ${data.operation_pressure_after || '-'} MPa</div>
+                                    <div><span class="font-semibold">運転圧力(低圧):</span> ${data.operation_pressure_low_after || '-'} MPa</div>
+                                `}
+                            </div>
+                        </div>
+                        
+                        <!-- システム情報 -->
+                        <div class="bg-gray-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg">システム情報</h4>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div><span class="font-semibold">補正圧力(高圧):</span> ${data.correction_pressure_high || '-'} MPa</div>
+                                <div><span class="font-semibold">補正圧力(低圧):</span> ${data.correction_pressure_low || '-'} MPa</div>
+                                <div><span class="font-semibold">切替システム:</span> ${data.switch_system || '-'}</div>
+                                <div><span class="font-semibold">設備タイプ:</span> ${data.equipment_type || '-'}</div>
+                            </div>
+                            ${data.notes ? `<div class="mt-2 text-sm"><span class="font-semibold">備考:</span> ${data.notes}</div>` : ''}
+                        </div>
+                        
+                        <!-- 平均値 -->
+                        <div class="bg-blue-50 p-4 rounded">
+                            <h4 class="font-bold mb-2 text-lg text-blue-700">測定平均値</h4>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                ${type === 'before' ? `
+                                    <div><span class="font-semibold">平均周波数:</span> <span class="text-blue-600 font-bold">${data.avg_outdoor_freq_before || '-'} Hz</span></div>
+                                    <div><span class="font-semibold">平均電力:</span> <span class="text-blue-600 font-bold">${data.avg_outdoor_amp_before || '-'} A</span></div>
+                                ` : `
+                                    <div><span class="font-semibold">平均周波数:</span> <span class="text-blue-600 font-bold">${data.avg_outdoor_freq_after || '-'} Hz</span></div>
+                                    <div><span class="font-semibold">平均電力:</span> <span class="text-blue-600 font-bold">${data.avg_outdoor_amp_after || '-'} A</span></div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // モーダルを表示
+        const modalDiv = document.createElement('div');
+        modalDiv.id = 'measurement-modal';
+        modalDiv.innerHTML = content;
+        document.body.appendChild(modalDiv);
+        
+    } catch (error) {
+        console.error('測定データ取得エラー:', error);
+        alert('測定データの取得に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+function closeModal(event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const modal = document.getElementById('measurement-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
 async function startMeasurementBefore(customerId, acId) {
     try {
         const customerResponse = await axios.get(`/api/customers/${customerId}`);
@@ -415,8 +575,8 @@ async function loadCustomerDetail(customerId) {
                                     <td class="px-4 py-2">${ac.model}</td>
                                     <td class="px-4 py-2">${ac.refrigerant_type || '-'}</td>
                                     <td class="px-4 py-2">
-                                        ${ac.has_before_measurement ? '<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">✓ 交換前</span>' : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs">- 交換前</span>'}
-                                        ${ac.has_after_measurement ? '<span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs ml-1">✓ 交換後</span>' : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs ml-1">- 交換後</span>'}
+                                        ${ac.has_before_measurement ? `<span onclick="viewMeasurement(${ac.id}, 'before')" class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs cursor-pointer hover:bg-green-200">✓ 交換前</span>` : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs">- 交換前</span>'}
+                                        ${ac.has_after_measurement ? `<span onclick="viewMeasurement(${ac.id}, 'after')" class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs ml-1 cursor-pointer hover:bg-purple-200">✓ 交換後</span>` : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs ml-1">- 交換後</span>'}
                                     </td>
                                     <td class="px-4 py-2">
                                         ${ac.ampere_reduction_rate ? `<span class="font-bold text-blue-600">${ac.ampere_reduction_rate}%</span>` : '<span class="text-gray-400">-</span>'}

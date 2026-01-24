@@ -402,6 +402,45 @@ app.get('/api/measurements', async (c) => {
   }
 });
 
+// エアコン別の測定データ取得
+app.get('/api/measurements/ac/:acId/:type', async (c) => {
+  try {
+    const acId = c.req.param('acId');
+    const type = c.req.param('type'); // 'before' or 'after'
+    
+    // 交換前または交換後のデータを取得
+    let query = '';
+    if (type === 'before') {
+      query = `
+        SELECT * FROM measurements 
+        WHERE air_conditioner_id = ? 
+        AND avg_outdoor_amp_before IS NOT NULL
+        ORDER BY id DESC 
+        LIMIT 1
+      `;
+    } else {
+      query = `
+        SELECT * FROM measurements 
+        WHERE air_conditioner_id = ? 
+        AND avg_outdoor_amp_after IS NOT NULL
+        ORDER BY id DESC 
+        LIMIT 1
+      `;
+    }
+    
+    const measurement = await c.env.DB.prepare(query).bind(acId).first();
+    
+    if (!measurement) {
+      return c.json({ error: '測定データが見つかりません' }, 404);
+    }
+    
+    return c.json(measurement);
+  } catch (error) {
+    console.error('測定データ取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
 // 測定データ作成
 // 測定データ作成（新スキーマ対応）
 app.post('/api/measurements', async (c) => {
