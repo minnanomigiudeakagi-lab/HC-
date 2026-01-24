@@ -1422,7 +1422,9 @@ async function createReport(reportType) {
         const reportData = {
             customer,
             airConditioners: airConditionersWithMeasurements,
-            generatedAt: new Date().toISOString()
+            generatedAt: new Date().toISOString(),
+            // 現状分析試算用のデフォルトデータ
+            currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null
         };
 
         // 帳票を保存
@@ -1444,6 +1446,73 @@ async function createReport(reportType) {
         console.error('帳票作成エラー:', error);
         alert('帳票の作成に失敗しました: ' + error.message);
     }
+}
+
+// 現状分析データを生成
+function generateCurrentAnalysisData(customer, airConditioners) {
+    // デフォルトの月データ（2024/10～2025/9）
+    const months = [];
+    for (let i = 10; i <= 12; i++) {
+        months.push(`2024/${i}`);
+    }
+    for (let i = 1; i <= 9; i++) {
+        months.push(`2025/${i}`);
+    }
+    
+    // デフォルト値：各月60,000kWh（5月のみ40,000kWh）
+    const monthlyUsage = months.map((month, index) => {
+        return index === 7 ? 40000 : 60000; // 8番目（2025/5）は40,000
+    });
+    
+    // 電力単価
+    const powerUnitPrice = customer.power_unit_price || 30.0;
+    
+    // 最小使用電力量
+    const minUsage = Math.min(...monthlyUsage);
+    
+    // 補正空調割合（デフォルト30%）
+    const acCorrectionRate = 0.30;
+    
+    // 空調以外の使用電力量
+    const nonAcUsage = minUsage * (1 - acCorrectionRate);
+    
+    // 空調使用電力量（月別）
+    const acMonthlyUsage = monthlyUsage.map(usage => usage - nonAcUsage);
+    
+    // 総使用電力量
+    const totalUsage = monthlyUsage.reduce((sum, val) => sum + val, 0);
+    const totalAcUsage = acMonthlyUsage.reduce((sum, val) => sum + val, 0);
+    const totalNonAcUsage = nonAcUsage * 12;
+    
+    return {
+        months,
+        powerUnitPrice,
+        contractPower: customer.contract_power || 1200.0,
+        monthlyBasicCharge: customer.monthly_basic_charge || 0,
+        // 月別使用電力量（4つの料金区分）
+        rate1: { unitPrice: 0.00, monthlyUsage: months.map(() => 0) },
+        rate2: { unitPrice: powerUnitPrice, monthlyUsage: monthlyUsage },
+        rate3: { unitPrice: 0.00, monthlyUsage: months.map(() => 0) },
+        rate4: { unitPrice: 0.00, monthlyUsage: months.map(() => 0) },
+        // 合計
+        totalMonthlyUsage: monthlyUsage,
+        totalUsage,
+        // 最小使用電力量
+        minUsage,
+        // 補正空調割合
+        acCorrectionRate: acCorrectionRate * 100, // パーセント表示
+        nonAcUsage,
+        // 空調・空調以外の月別使用電力量
+        acMonthlyUsage,
+        acMonthlyUsageFixed: months.map(() => nonAcUsage), // 空調以外（固定）
+        totalAcUsage,
+        totalNonAcUsage,
+        acUsageRate: (totalAcUsage / totalUsage * 100).toFixed(1),
+        nonAcUsageRate: (totalNonAcUsage / totalUsage * 100).toFixed(1),
+        // CO2・省エネ
+        co2Factor: 0.00, // t-CO2/kWh（設定可能）
+        energySavingPrice: 0.00 // 円/kWh（設定可能）
+    };
 }
 
 // 帳票名を取得

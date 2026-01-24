@@ -2012,98 +2012,140 @@ app.get('/report/:id', async (c) => {
 
 // 帳票テンプレート関数
 function renderCurrentAnalysis(data: any): string {
-  const { customer, airConditioners } = data;
+  const { customer, airConditioners, currentAnalysis } = data;
+  
+  if (!currentAnalysis) {
+    return '<p>現状分析データがありません</p>';
+  }
+  
+  const ca = currentAnalysis;
   
   return `
-    <div class="space-y-8">
-      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
-        <h1 class="text-3xl font-bold mb-2">現状分析試算書</h1>
-        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+    <div class="space-y-6 text-sm">
+      <div class="text-center border-b-2 border-gray-800 pb-3 mb-4">
+        <h1 class="text-2xl font-bold mb-1">１．電気料金削減効果に基づく空調使用電力試算</h1>
+        <p class="text-xs text-gray-600">過去1年間の電気料金を調べ、削減対象となる [ 空調使用電力量(年間) ] を試算します。</p>
+        <p class="text-right font-bold mt-2">年間空調使用電力量 [ 全空調対象 ]: ${ca.totalAcUsage.toLocaleString()} kWh</p>
       </div>
       
-      <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">顧客情報</h2>
-        <table class="w-full border-collapse border border-gray-300">
+      <div class="mb-4">
+        <h3 class="font-bold mb-2 bg-gray-100 p-1">■ 契約情報</h3>
+        <table class="w-full border-collapse border border-gray-400 text-xs">
           <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2 w-1/4">顧客名</td>
-            <td class="border border-gray-300 p-2">${customer.name || ''}</td>
+            <td class="border border-gray-400 bg-gray-50 p-1 w-24">電力会社</td>
+            <td class="border border-gray-400 p-1">${customer.power_company || ''}</td>
+            <td class="border border-gray-400 bg-gray-50 p-1 w-24">契約電力</td>
+            <td class="border border-gray-400 p-1">${ca.contractPower} kW</td>
           </tr>
           <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">施設名</td>
-            <td class="border border-gray-300 p-2">${customer.facility_name || ''}</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">住所</td>
-            <td class="border border-gray-300 p-2">${customer.address || ''}</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">電力会社</td>
-            <td class="border border-gray-300 p-2">${customer.power_company || ''}</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">契約種別</td>
-            <td class="border border-gray-300 p-2">${customer.power_contract_type || ''}</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">契約電力</td>
-            <td class="border border-gray-300 p-2">${customer.contract_power || ''} kW</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">月額基本料金</td>
-            <td class="border border-gray-300 p-2">¥${(customer.monthly_basic_charge || 0).toLocaleString()}</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">電力単価</td>
-            <td class="border border-gray-300 p-2">¥${customer.power_unit_price || 0}/kWh</td>
+            <td class="border border-gray-400 bg-gray-50 p-1">電力単価</td>
+            <td class="border border-gray-400 p-1">¥${ca.powerUnitPrice.toFixed(2)}</td>
+            <td class="border border-gray-400 bg-gray-50 p-1">月額基本料金</td>
+            <td class="border border-gray-400 p-1">¥${ca.monthlyBasicCharge.toLocaleString()}</td>
           </tr>
         </table>
       </div>
       
-      <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">空調機器一覧</h2>
-        <table class="w-full border-collapse border border-gray-300 text-sm">
+      <div class="mb-4">
+        <h3 class="font-bold mb-2 bg-gray-100 p-1">■ 月別使用電力量（単位：kWh）</h3>
+        <table class="w-full border-collapse border border-gray-400 text-xs">
           <thead>
-            <tr class="bg-gray-50">
-              <th class="border border-gray-300 p-2">No.</th>
-              <th class="border border-gray-300 p-2">設置場所</th>
-              <th class="border border-gray-300 p-2">メーカー</th>
-              <th class="border border-gray-300 p-2">型番</th>
-              <th class="border border-gray-300 p-2">冷房消費電力</th>
-              <th class="border border-gray-300 p-2">暖房消費電力</th>
-              <th class="border border-gray-300 p-2">冷媒種類</th>
+            <tr class="bg-gray-100">
+              <th class="border border-gray-400 p-1">区分</th>
+              <th class="border border-gray-400 p-1">単価</th>
+              ${ca.months.map((month: string) => `<th class="border border-gray-400 p-1">${month}</th>`).join('')}
+              <th class="border border-gray-400 p-1 bg-yellow-100">合計</th>
+              <th class="border border-gray-400 p-1">使用割合</th>
             </tr>
           </thead>
           <tbody>
-            ${airConditioners.map((ac: any, index: number) => `
-              <tr>
-                <td class="border border-gray-300 p-2 text-center">${index + 1}</td>
-                <td class="border border-gray-300 p-2">${ac.air_condition_location || ''}</td>
-                <td class="border border-gray-300 p-2">${ac.manufacturer || ''}</td>
-                <td class="border border-gray-300 p-2">${ac.outdoor_model || ''}</td>
-                <td class="border border-gray-300 p-2 text-right">${ac.rated_power_cooling || ''} kW</td>
-                <td class="border border-gray-300 p-2 text-right">${ac.rated_power_heating || ''} kW</td>
-                <td class="border border-gray-300 p-2">${ac.refrigerant_type || ''}</td>
-              </tr>
-            `).join('')}
+            <tr>
+              <td class="border border-gray-400 p-1">区分1</td>
+              <td class="border border-gray-400 p-1 text-right">¥${ca.rate1.unitPrice.toFixed(2)}</td>
+              ${ca.rate1.monthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">${val > 0 ? val.toLocaleString() : ''}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">${ca.rate1.monthlyUsage.reduce((s: number, v: number) => s + v, 0).toLocaleString()}</td>
+              <td class="border border-gray-400 p-1 text-right">0.0%</td>
+            </tr>
+            <tr>
+              <td class="border border-gray-400 p-1">区分2</td>
+              <td class="border border-gray-400 p-1 text-right">¥${ca.rate2.unitPrice.toFixed(2)}</td>
+              ${ca.rate2.monthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">${val.toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">${ca.totalUsage.toLocaleString()}</td>
+              <td class="border border-gray-400 p-1 text-right">100.0%</td>
+            </tr>
+            <tr class="font-bold">
+              <td class="border border-gray-400 p-1" colspan="2">合計</td>
+              ${ca.totalMonthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">${val.toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">${ca.totalUsage.toLocaleString()}</td>
+              <td class="border border-gray-400 p-1 text-right">100.0%</td>
+            </tr>
           </tbody>
         </table>
       </div>
       
-      <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">現状分析</h2>
-        <table class="w-full border-collapse border border-gray-300">
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2 w-1/3">総エアコン台数</td>
-            <td class="border border-gray-300 p-2">${airConditioners.length} 台</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">総冷房消費電力</td>
-            <td class="border border-gray-300 p-2">${airConditioners.reduce((sum: number, ac: any) => sum + (parseFloat(ac.rated_power_cooling) || 0), 0).toFixed(2)} kW</td>
-          </tr>
-          <tr>
-            <td class="border border-gray-300 bg-gray-50 p-2">総暖房消費電力</td>
-            <td class="border border-gray-300 p-2">${airConditioners.reduce((sum: number, ac: any) => sum + (parseFloat(ac.rated_power_heating) || 0), 0).toFixed(2)} kW</td>
-          </tr>
+      <div class="mb-4">
+        <p class="text-xs mb-1"><strong>電力平均単価:</strong> ¥${ca.powerUnitPrice.toFixed(2)} （各電力単価×使用割合の総和）</p>
+        <p class="text-xs mb-1"><strong>最低使用電力量:</strong> ${ca.minUsage.toLocaleString()} kWh（過去1年間で最も少ない使用電力量）</p>
+      </div>
+      
+      <div class="mb-4">
+        <h3 class="font-bold mb-2 bg-gray-100 p-1">■ 空調使用電力量</h3>
+        <p class="text-xs mb-2">各月の使用電力量から空調以外の使用電力量を差し引いて試算。空調以外の使用電力量=最低使用電力量×補正空調割合（最低使用電力量該当月においても空調を使用している割合）</p>
+        <p class="text-xs mb-2"><strong>補正空調割合:</strong> ${ca.acCorrectionRate.toFixed(1)}%　<strong>空調以外の使用電力量:</strong> ${ca.nonAcUsage.toLocaleString()} kWh</p>
+        
+        <table class="w-full border-collapse border border-gray-400 text-xs">
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="border border-gray-400 p-1">区分</th>
+              ${ca.months.map((month: string) => `<th class="border border-gray-400 p-1">${month}</th>`).join('')}
+              <th class="border border-gray-400 p-1 bg-yellow-100">合計</th>
+              <th class="border border-gray-400 p-1">使用割合</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="border border-gray-400 p-1 font-bold">空調</td>
+              ${ca.acMonthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">${val.toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100 font-bold">${ca.totalAcUsage.toLocaleString()}</td>
+              <td class="border border-gray-400 p-1 text-right">${ca.acUsageRate}%</td>
+            </tr>
+            <tr>
+              <td class="border border-gray-400 p-1">空調以外</td>
+              ${ca.acMonthlyUsageFixed.map((val: number) => `<td class="border border-gray-400 p-1 text-right">${val.toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">${ca.totalNonAcUsage.toLocaleString()}</td>
+              <td class="border border-gray-400 p-1 text-right">${ca.nonAcUsageRate}%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="page-break"></div>
+      
+      <div class="mb-4">
+        <h3 class="font-bold mb-2 bg-gray-100 p-1">■ CO2削減・省エネ効果</h3>
+        <table class="w-full border-collapse border border-gray-400 text-xs">
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="border border-gray-400 p-1">項目</th>
+              <th class="border border-gray-400 p-1">係数/単価</th>
+              ${ca.months.map((month: string) => `<th class="border border-gray-400 p-1">${month}</th>`).join('')}
+              <th class="border border-gray-400 p-1 bg-yellow-100">合計</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="border border-gray-400 p-1">CO2削減量</td>
+              <td class="border border-gray-400 p-1 text-right">¥${ca.co2Factor.toFixed(2)}</td>
+              ${ca.acMonthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">¥${(val * ca.co2Factor).toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">¥${(ca.totalAcUsage * ca.co2Factor).toLocaleString()}</td>
+            </tr>
+            <tr>
+              <td class="border border-gray-400 p-1">省エネ削減</td>
+              <td class="border border-gray-400 p-1 text-right">¥${ca.energySavingPrice.toFixed(2)}</td>
+              ${ca.acMonthlyUsage.map((val: number) => `<td class="border border-gray-400 p-1 text-right">¥${(val * ca.energySavingPrice).toLocaleString()}</td>`).join('')}
+              <td class="border border-gray-400 p-1 text-right bg-yellow-100">¥${(ca.totalAcUsage * ca.energySavingPrice).toLocaleString()}</td>
+            </tr>
+          </tbody>
         </table>
       </div>
     </div>
