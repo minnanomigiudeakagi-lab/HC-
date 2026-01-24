@@ -604,6 +604,9 @@ async function loadCustomerDetail(customerId) {
         } else {
             listDiv.innerHTML = '<p class="text-gray-500">エアコン機器が登録されていません</p>';
         }
+        
+        // 帳票一覧も読み込み
+        loadReports();
     } catch (error) {
         console.error('顧客詳細の取得に失敗:', error);
     }
@@ -1373,4 +1376,162 @@ function renderReductionRateChart(data) {
             }
         }
     });
+}
+
+// ========== 帳票機能 ==========
+
+// 帳票作成メニューを表示
+function showReportMenu() {
+    if (!currentCustomerId) {
+        alert('顧客を選択してください');
+        return;
+    }
+    document.getElementById('report-menu-modal').classList.remove('hidden');
+}
+
+// 帳票作成メニューを閉じる
+function closeReportMenu() {
+    document.getElementById('report-menu-modal').classList.add('hidden');
+}
+
+// 帳票を作成
+async function createReport(reportType) {
+    try {
+        // 顧客データを取得
+        const response = await axios.get(`/api/customers/${currentCustomerId}`);
+        const { customer, airConditioners } = response.data;
+
+        // すべてのエアコンの測定データを取得
+        const measurementPromises = airConditioners.map(async (ac) => {
+            try {
+                const beforeRes = await axios.get(`/api/measurements/ac/${ac.id}/before`);
+                const afterRes = await axios.get(`/api/measurements/ac/${ac.id}/after`);
+                return {
+                    ...ac,
+                    measurementBefore: beforeRes.data,
+                    measurementAfter: afterRes.data
+                };
+            } catch (error) {
+                return { ...ac, measurementBefore: null, measurementAfter: null };
+            }
+        });
+
+        const airConditionersWithMeasurements = await Promise.all(measurementPromises);
+
+        // 帳票データを作成
+        const reportData = {
+            customer,
+            airConditioners: airConditionersWithMeasurements,
+            generatedAt: new Date().toISOString()
+        };
+
+        // 帳票を保存
+        const saveResponse = await axios.post('/api/reports', {
+            customer_id: currentCustomerId,
+            report_type: reportType,
+            report_name: getReportName(reportType),
+            report_data: JSON.stringify(reportData)
+        });
+
+        closeReportMenu();
+        
+        // 帳票を表示
+        window.open(`/report/${saveResponse.data.id}`, '_blank');
+        
+        // 帳票一覧を更新
+        loadReports();
+    } catch (error) {
+        console.error('帳票作成エラー:', error);
+        alert('帳票の作成に失敗しました: ' + error.message);
+    }
+}
+
+// 帳票名を取得
+function getReportName(reportType) {
+    const names = {
+        'current_analysis': '現状分析試算',
+        'spec_calculation': '空調仕様試算',
+        'proposal_draft': '提案原案',
+        'estimate': '見積書（縦）',
+        'customer_proposal': 'お客様ご提案'
+    };
+    return names[reportType] || '帳票';
+}
+
+// 帳票一覧を読み込み
+async function loadReports() {
+    if (!currentCustomerId) return;
+
+    try {
+        const response = await axios.get(`/api/reports?customer_id=${currentCustomerId}`);
+        const reports = response.data;
+
+        const container = document.getElementById('reports-list');
+        
+        if (reports.length === 0) {
+            container.innerHTML = '<p class="text-gray-500 text-center py-4">帳票が作成されていません</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="overflow-x-auto">
+                <table class="min-w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">帳票名</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">作成日時</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        ${reports.map(report => `
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <i class="fas fa-file-alt mr-2 text-gray-400"></i>
+                                    ${report.report_name}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    ${new Date(report.created_at).toLocaleString('ja-JP')}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                    <button onclick="window.open('/report/${report.id}', '_blank')" class="text-blue-600 hover:text-blue-800 mr-3">
+                                        <i class="fas fa-eye mr-1"></i>表示
+                                    </button>
+                                    <button onclick="printReport(${report.id})" class="text-green-600 hover:text-green-800 mr-3">
+                                        <i class="fas fa-print mr-1"></i>印刷
+                                    </button>
+                                    <button onclick="deleteReport(${report.id})" class="text-red-600 hover:text-red-800">
+                                        <i class="fas fa-trash mr-1"></i>削除
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (error) {
+        console.error('帳票一覧の取得に失敗:', error);
+    }
+}
+
+// 帳票を印刷
+function printReport(reportId) {
+    window.open(`/report/${reportId}?print=true`, '_blank');
+}
+
+// 帳票を削除
+async function deleteReport(reportId) {
+    if (!confirm('この帳票を削除してもよろしいですか？')) {
+        return;
+    }
+
+    try {
+        await axios.delete(`/api/reports/${reportId}`);
+        alert('帳票を削除しました');
+        loadReports();
+    } catch (error) {
+        console.error('帳票削除エラー:', error);
+        alert('帳票の削除に失敗しました');
+    }
 }

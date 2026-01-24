@@ -762,6 +762,85 @@ app.get('/api/statistics/manufacturers', async (c) => {
 });
 
 // ============================================
+// 帳票API
+// ============================================
+
+// 帳票一覧取得
+app.get('/api/reports', async (c) => {
+  try {
+    const customerId = c.req.query('customer_id');
+    let query = 'SELECT * FROM reports';
+    const params: any[] = [];
+    
+    if (customerId) {
+      query += ' WHERE customer_id = ?';
+      params.push(customerId);
+    }
+    
+    query += ' ORDER BY created_at DESC';
+    
+    const { results } = await c.env.DB.prepare(query).bind(...params).all();
+    return c.json(results);
+  } catch (error) {
+    console.error('帳票一覧取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// 帳票作成
+app.post('/api/reports', async (c) => {
+  try {
+    const data = await c.req.json();
+    
+    const result = await c.env.DB.prepare(`
+      INSERT INTO reports (customer_id, air_conditioner_id, report_type, report_name, report_data, created_by)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(
+      data.customer_id,
+      data.air_conditioner_id || null,
+      data.report_type,
+      data.report_name,
+      data.report_data,
+      data.created_by || null
+    ).run();
+    
+    return c.json({ success: true, id: result.meta.last_row_id });
+  } catch (error) {
+    console.error('帳票作成エラー:', error);
+    return c.json({ error: '帳票作成エラー', details: error.message }, 500);
+  }
+});
+
+// 帳票詳細取得
+app.get('/api/reports/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const report = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first();
+    
+    if (!report) {
+      return c.json({ error: '帳票が見つかりません' }, 404);
+    }
+    
+    return c.json(report);
+  } catch (error) {
+    console.error('帳票取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// 帳票削除
+app.delete('/api/reports/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await c.env.DB.prepare('DELETE FROM reports WHERE id = ?').bind(id).run();
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('帳票削除エラー:', error);
+    return c.json({ error: '帳票削除エラー', details: error.message }, 500);
+  }
+});
+
+// ============================================
 // メインページ
 // ============================================
 
@@ -1008,6 +1087,19 @@ app.get('/', (c) => {
                         </button>
                     </div>
                     <div id="air-conditioners-list"></div>
+                </div>
+
+                <!-- 帳票一覧 -->
+                <div class="bg-white rounded-lg shadow p-6 mt-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-bold"><i class="fas fa-file-invoice mr-2"></i>帳票一覧</h3>
+                        <button onclick="showReportMenu()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700">
+                            <i class="fas fa-plus mr-2"></i>帳票作成
+                        </button>
+                    </div>
+                    <div id="reports-list">
+                        <p class="text-gray-500 text-center py-4">帳票が作成されていません</p>
+                    </div>
                 </div>
             </div>
 
@@ -1803,11 +1895,442 @@ app.get('/', (c) => {
         </div>
     </div>
 
+    <!-- 帳票作成メニューモーダル -->
+    <div id="report-menu-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 class="text-xl font-bold mb-4"><i class="fas fa-file-invoice mr-2"></i>帳票作成</h3>
+            <div class="space-y-3">
+                <button onclick="createReport('current_analysis')" class="w-full text-left px-4 py-3 border rounded-lg hover:bg-blue-50">
+                    <i class="fas fa-chart-line mr-2 text-blue-600"></i>
+                    <span class="font-medium">現状分析試算</span>
+                </button>
+                <button onclick="createReport('spec_calculation')" class="w-full text-left px-4 py-3 border rounded-lg hover:bg-green-50">
+                    <i class="fas fa-calculator mr-2 text-green-600"></i>
+                    <span class="font-medium">空調仕様試算</span>
+                </button>
+                <button onclick="createReport('proposal_draft')" class="w-full text-left px-4 py-3 border rounded-lg hover:bg-purple-50">
+                    <i class="fas fa-lightbulb mr-2 text-purple-600"></i>
+                    <span class="font-medium">提案原案</span>
+                </button>
+                <button onclick="createReport('estimate')" class="w-full text-left px-4 py-3 border rounded-lg hover:bg-orange-50">
+                    <i class="fas fa-file-invoice-dollar mr-2 text-orange-600"></i>
+                    <span class="font-medium">見積書（縦）</span>
+                </button>
+                <button onclick="createReport('customer_proposal')" class="w-full text-left px-4 py-3 border rounded-lg hover:bg-pink-50">
+                    <i class="fas fa-handshake mr-2 text-pink-600"></i>
+                    <span class="font-medium">お客様ご提案</span>
+                </button>
+            </div>
+            <button onclick="closeReportMenu()" class="w-full mt-4 bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                キャンセル
+            </button>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>
   `);
 });
+
+// 帳票表示ページ
+app.get('/report/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const isPrint = c.req.query('print') === 'true';
+    
+    const report = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first();
+    
+    if (!report) {
+      return c.html('<h1>帳票が見つかりません</h1>');
+    }
+    
+    const reportData = JSON.parse(report.report_data);
+    
+    // 帳票タイプに応じてテンプレートを選択
+    let content = '';
+    switch (report.report_type) {
+      case 'current_analysis':
+        content = renderCurrentAnalysis(reportData);
+        break;
+      case 'spec_calculation':
+        content = renderSpecCalculation(reportData);
+        break;
+      case 'proposal_draft':
+        content = renderProposalDraft(reportData);
+        break;
+      case 'estimate':
+        content = renderEstimate(reportData);
+        break;
+      case 'customer_proposal':
+        content = renderCustomerProposal(reportData);
+        break;
+      default:
+        content = '<p>不明な帳票タイプです</p>';
+    }
+    
+    return c.html(`
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${report.report_name} - ${reportData.customer.name}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none !important; }
+            .page-break { page-break-after: always; }
+        }
+        @page { size: A4; margin: 20mm; }
+    </style>
+    ${isPrint ? '<script>window.onload = () => { window.print(); }</script>' : ''}
+</head>
+<body class="bg-white">
+    <div class="no-print fixed top-4 right-4 space-x-2">
+        <button onclick="window.print()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+            <i class="fas fa-print mr-2"></i>印刷
+        </button>
+        <button onclick="window.close()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+            閉じる
+        </button>
+    </div>
+    
+    <div class="max-w-4xl mx-auto p-8">
+        ${content}
+    </div>
+</body>
+</html>
+    `);
+  } catch (error) {
+    console.error('帳票表示エラー:', error);
+    return c.html('<h1>エラーが発生しました</h1>');
+  }
+});
+
+// 帳票テンプレート関数
+function renderCurrentAnalysis(data: any): string {
+  const { customer, airConditioners } = data;
+  
+  return `
+    <div class="space-y-8">
+      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2">現状分析試算書</h1>
+        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">顧客情報</h2>
+        <table class="w-full border-collapse border border-gray-300">
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2 w-1/4">顧客名</td>
+            <td class="border border-gray-300 p-2">${customer.name || ''}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">施設名</td>
+            <td class="border border-gray-300 p-2">${customer.facility_name || ''}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">住所</td>
+            <td class="border border-gray-300 p-2">${customer.address || ''}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">電力会社</td>
+            <td class="border border-gray-300 p-2">${customer.power_company || ''}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">契約種別</td>
+            <td class="border border-gray-300 p-2">${customer.power_contract_type || ''}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">契約電力</td>
+            <td class="border border-gray-300 p-2">${customer.contract_power || ''} kW</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">月額基本料金</td>
+            <td class="border border-gray-300 p-2">¥${(customer.monthly_basic_charge || 0).toLocaleString()}</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">電力単価</td>
+            <td class="border border-gray-300 p-2">¥${customer.power_unit_price || 0}/kWh</td>
+          </tr>
+        </table>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">空調機器一覧</h2>
+        <table class="w-full border-collapse border border-gray-300 text-sm">
+          <thead>
+            <tr class="bg-gray-50">
+              <th class="border border-gray-300 p-2">No.</th>
+              <th class="border border-gray-300 p-2">設置場所</th>
+              <th class="border border-gray-300 p-2">メーカー</th>
+              <th class="border border-gray-300 p-2">型番</th>
+              <th class="border border-gray-300 p-2">冷房消費電力</th>
+              <th class="border border-gray-300 p-2">暖房消費電力</th>
+              <th class="border border-gray-300 p-2">冷媒種類</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${airConditioners.map((ac: any, index: number) => `
+              <tr>
+                <td class="border border-gray-300 p-2 text-center">${index + 1}</td>
+                <td class="border border-gray-300 p-2">${ac.air_condition_location || ''}</td>
+                <td class="border border-gray-300 p-2">${ac.manufacturer || ''}</td>
+                <td class="border border-gray-300 p-2">${ac.outdoor_model || ''}</td>
+                <td class="border border-gray-300 p-2 text-right">${ac.rated_power_cooling || ''} kW</td>
+                <td class="border border-gray-300 p-2 text-right">${ac.rated_power_heating || ''} kW</td>
+                <td class="border border-gray-300 p-2">${ac.refrigerant_type || ''}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">現状分析</h2>
+        <table class="w-full border-collapse border border-gray-300">
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2 w-1/3">総エアコン台数</td>
+            <td class="border border-gray-300 p-2">${airConditioners.length} 台</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">総冷房消費電力</td>
+            <td class="border border-gray-300 p-2">${airConditioners.reduce((sum: number, ac: any) => sum + (parseFloat(ac.rated_power_cooling) || 0), 0).toFixed(2)} kW</td>
+          </tr>
+          <tr>
+            <td class="border border-gray-300 bg-gray-50 p-2">総暖房消費電力</td>
+            <td class="border border-gray-300 p-2">${airConditioners.reduce((sum: number, ac: any) => sum + (parseFloat(ac.rated_power_heating) || 0), 0).toFixed(2)} kW</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderSpecCalculation(data: any): string {
+  const { customer, airConditioners } = data;
+  
+  return `
+    <div class="space-y-8">
+      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2">空調仕様試算書</h1>
+        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">顧客情報</h2>
+        <p><strong>顧客名:</strong> ${customer.name || ''}</p>
+        <p><strong>施設名:</strong> ${customer.facility_name || ''}</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">空調機器仕様</h2>
+        ${airConditioners.map((ac: any, index: number) => `
+          <div class="mb-6 p-4 border border-gray-300 rounded">
+            <h3 class="font-bold mb-2">機器 ${index + 1}: ${ac.air_condition_location || ''}</h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <p><strong>メーカー:</strong> ${ac.manufacturer || ''}</p>
+                <p><strong>型番:</strong> ${ac.outdoor_model || ''}</p>
+                <p><strong>冷媒種類:</strong> ${ac.refrigerant_type || ''}</p>
+              </div>
+              <div>
+                <p><strong>冷房消費電力:</strong> ${ac.rated_power_cooling || ''} kW</p>
+                <p><strong>暖房消費電力:</strong> ${ac.rated_power_heating || ''} kW</p>
+                <p><strong>冷媒封入量:</strong> ${ac.standard_refrigerant_amount || ''} kg</p>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderProposalDraft(data: any): string {
+  const { customer, airConditioners } = data;
+  
+  return `
+    <div class="space-y-8">
+      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2">レトロフィット提案原案</h1>
+        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">ご提案の概要</h2>
+        <p class="mb-4">この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。</p>
+        <p class="mb-4">現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、電力消費の大幅な削減が期待できます。</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">対象機器</h2>
+        <ul class="list-disc pl-6">
+          ${airConditioners.map((ac: any) => `
+            <li>${ac.air_condition_location || ''} - ${ac.manufacturer || ''} ${ac.outdoor_model || ''}</li>
+          `).join('')}
+        </ul>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">期待される効果</h2>
+        <ul class="list-disc pl-6">
+          <li>電力消費量の削減</li>
+          <li>CO2排出量の削減</li>
+          <li>電気料金の削減</li>
+          <li>環境負荷の低減</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+function renderEstimate(data: any): string {
+  const { customer, airConditioners } = data;
+  
+  return `
+    <div class="space-y-8">
+      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2">御見積書</h1>
+        <p class="text-gray-600">見積番号: EST-${Date.now()}</p>
+        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+      </div>
+      
+      <div class="mb-8 flex justify-between">
+        <div>
+          <p class="font-bold text-lg">${customer.name || ''} 御中</p>
+          <p>${customer.address || ''}</p>
+        </div>
+        <div class="text-right">
+          <p class="font-bold">株式会社XXX</p>
+          <p>〒XXX-XXXX</p>
+          <p>東京都XXX区XXX</p>
+          <p>TEL: XXX-XXXX-XXXX</p>
+        </div>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4">件名: エアコンレトロフィット工事</h2>
+        <table class="w-full border-collapse border border-gray-300">
+          <thead>
+            <tr class="bg-gray-50">
+              <th class="border border-gray-300 p-2">No.</th>
+              <th class="border border-gray-300 p-2">項目</th>
+              <th class="border border-gray-300 p-2">数量</th>
+              <th class="border border-gray-300 p-2">単位</th>
+              <th class="border border-gray-300 p-2">単価</th>
+              <th class="border border-gray-300 p-2">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${airConditioners.map((ac: any, index: number) => `
+              <tr>
+                <td class="border border-gray-300 p-2 text-center">${index + 1}</td>
+                <td class="border border-gray-300 p-2">${ac.air_condition_location} エアコン更新工事</td>
+                <td class="border border-gray-300 p-2 text-center">1</td>
+                <td class="border border-gray-300 p-2 text-center">式</td>
+                <td class="border border-gray-300 p-2 text-right">¥XXX,XXX</td>
+                <td class="border border-gray-300 p-2 text-right">¥XXX,XXX</td>
+              </tr>
+            `).join('')}
+            <tr>
+              <td colspan="5" class="border border-gray-300 p-2 text-right font-bold">小計</td>
+              <td class="border border-gray-300 p-2 text-right font-bold">¥XXX,XXX</td>
+            </tr>
+            <tr>
+              <td colspan="5" class="border border-gray-300 p-2 text-right">消費税(10%)</td>
+              <td class="border border-gray-300 p-2 text-right">¥XX,XXX</td>
+            </tr>
+            <tr>
+              <td colspan="5" class="border border-gray-300 p-2 text-right font-bold bg-gray-50">合計金額</td>
+              <td class="border border-gray-300 p-2 text-right font-bold text-lg bg-gray-50">¥XXX,XXX</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="mb-8">
+        <h3 class="font-bold mb-2">備考</h3>
+        <ul class="list-disc pl-6 text-sm">
+          <li>上記金額は税込価格です</li>
+          <li>見積有効期限: 発行日より30日間</li>
+          <li>支払条件: 工事完了後、請求書発行月末締め翌月末払い</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+function renderCustomerProposal(data: any): string {
+  const { customer, airConditioners } = data;
+  
+  return `
+    <div class="space-y-8">
+      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2">エアコンレトロフィットのご提案</h1>
+        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+      </div>
+      
+      <div class="mb-8">
+        <p class="font-bold text-lg">${customer.name || ''} 御中</p>
+        <p class="mt-4">平素は格別のお引き立てを賜り、厚く御礼申し上げます。</p>
+        <p class="mt-2">この度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">ご提案内容</h2>
+        <p class="mb-4">現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、以下のメリットが期待できます。</p>
+        <ul class="list-disc pl-6">
+          <li class="mb-2"><strong>電力消費量の削減:</strong> 最新機種は従来機種に比べて30-50%の省エネ性能を実現</li>
+          <li class="mb-2"><strong>電気料金の削減:</strong> 年間で大幅なコスト削減が可能</li>
+          <li class="mb-2"><strong>CO2排出量の削減:</strong> 環境負荷の低減に貢献</li>
+          <li class="mb-2"><strong>快適性の向上:</strong> 最新の空調制御技術により、より快適な室内環境を実現</li>
+        </ul>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">対象設備</h2>
+        <table class="w-full border-collapse border border-gray-300">
+          <thead>
+            <tr class="bg-gray-50">
+              <th class="border border-gray-300 p-2">設置場所</th>
+              <th class="border border-gray-300 p-2">現在の機種</th>
+              <th class="border border-gray-300 p-2">メーカー</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${airConditioners.map((ac: any) => `
+              <tr>
+                <td class="border border-gray-300 p-2">${ac.air_condition_location || ''}</td>
+                <td class="border border-gray-300 p-2">${ac.outdoor_model || ''}</td>
+                <td class="border border-gray-300 p-2">${ac.manufacturer || ''}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">今後のステップ</h2>
+        <ol class="list-decimal pl-6">
+          <li class="mb-2">現地調査・詳細ヒアリング</li>
+          <li class="mb-2">詳細見積もりの作成</li>
+          <li class="mb-2">ご契約</li>
+          <li class="mb-2">工事スケジュールの調整</li>
+          <li class="mb-2">施工・試運転</li>
+          <li class="mb-2">お引き渡し</li>
+        </ol>
+      </div>
+      
+      <div class="mb-8 text-center">
+        <p>ご不明な点がございましたら、お気軽にお問い合わせください。</p>
+        <p class="mt-4 font-bold">何卒よろしくお願い申し上げます。</p>
+      </div>
+    </div>
+  `;
+}
 
 export default app;
