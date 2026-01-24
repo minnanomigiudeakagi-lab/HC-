@@ -2249,11 +2249,241 @@ app.get('/report/:id/edit', async (c) => {
         
         // 空調仕様試算の編集フォーム
         function renderSpecCalculationEditForm() {
+            const spec = reportData.specCalculation || {};
+            const equipments = spec.equipments || [];
+            const totals = spec.totals || {
+                totalCapacityCooling: 0,
+                totalCapacityHeating: 0,
+                totalUnits: 0,
+                totalRefrigerantCharge: 0,
+                totalAdditionalCharge: 0,
+                totalCoolingUsage: 0,
+                totalHeatingUsage: 0,
+                totalUsage: 0
+            };
+            const reductionSim = spec.reductionSimulation || {
+                reductionMethod: '①省電力機（インバータ）',
+                targetCapacity: '281kw',
+                firstYearMonths: '0 ヶ月',
+                secondYearOnwardMonths: '12 ヶ月',
+                reductionRate: '30 %',
+                firstYearReduction: '0 kw',
+                secondYearOnwardReduction: '1,012 kw',
+                unitPrice: '1,200.00 円',
+                firstYearAmount: '0 円',
+                secondYearOnwardAmount: '1,214,957 円'
+            };
+            
             return \`
                 <div class="space-y-6">
-                    <p class="text-gray-600">空調仕様試算は、エアコン機器情報から自動生成されます。</p>
-                    <p class="text-gray-600">編集が必要な場合は、エアコン機器情報を更新してください。</p>
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">年間空調使用電力量</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">年間空調使用電力量（本工事空調対象）</label>
+                                <input type="text" id="annualUsage" value="\${spec.annualUsage || '360,296 kwh'}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">空調使用電力量積算</h3>
+                        <p class="text-sm text-gray-600 mb-4">各エアコン機器の仕様と年間使用電力量を入力してください。</p>
+                        <div id="equipment-list" class="space-y-4">
+                            \${equipments.map((eq, i) => \`
+                                <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${i}">
+                                    <div class="flex justify-between items-center mb-4">
+                                        <h4 class="font-bold">機器 \${i + 1}</h4>
+                                        <button type="button" onclick="removeEquipment(\${i})" class="text-red-600 hover:text-red-800">
+                                            <i class="fas fa-trash"></i> 削除
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-xs mb-1">空調場所</label>
+                                            <input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm" value="\${eq.location || ''}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">メーカー</label>
+                                            <input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm" value="\${eq.manufacturer || ''}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">室外機型番</label>
+                                            <input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm" value="\${eq.model || ''}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷房定格電力 [kw]</label>
+                                            <input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingCapacity || 0}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">暖房定格電力 [kw]</label>
+                                            <input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingCapacity || 0}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">台数</label>
+                                            <input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="\${eq.units || 1}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">圧縮機稼働率 [%]</label>
+                                            <input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="\${eq.operationRate || '35%'}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷媒種類</label>
+                                            <input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="\${eq.refrigerant || 'R410A'}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷媒封入量 [kg]</label>
+                                            <input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="\${eq.refrigerantCharge || 0}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷媒追加量 [kg]</label>
+                                            <input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="\${eq.additionalCharge || 0}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷房 時間/日</label>
+                                            <input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingHours || 16}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷房 日/月</label>
+                                            <input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingDays || 26}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷房 月/年</label>
+                                            <input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingMonths || 5}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">冷房電力量 [kwh]</label>
+                                            <input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" value="\${eq.coolingUsage || '0'}" readonly>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">暖房 時間/日</label>
+                                            <input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingHours || 16}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">暖房 日/月</label>
+                                            <input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingDays || 26}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">暖房 月/年</label>
+                                            <input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingMonths || 4}">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">暖房電力量 [kwh]</label>
+                                            <input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" value="\${eq.heatingUsage || '0'}" readonly>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs mb-1">年間合計 [kwh]</label>
+                                            <input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" value="\${eq.totalUsage || '0'}" readonly>
+                                        </div>
+                                    </div>
+                                </div>
+                            \`).join('')}
+                        </div>
+                        <button type="button" onclick="addEquipment()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                            <i class="fas fa-plus mr-2"></i>機器を追加
+                        </button>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">削減シミュレーション</h3>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減方法</label>
+                                <input type="text" id="reductionMethod" value="\${reductionSim.reductionMethod}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">対象電力</label>
+                                <input type="text" id="targetCapacity" value="\${reductionSim.targetCapacity}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減率</label>
+                                <input type="text" id="reductionRate" value="\${reductionSim.reductionRate}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">1年目 期間</label>
+                                <input type="text" id="firstYearMonths" value="\${reductionSim.firstYearMonths}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">1年目 削減電力</label>
+                                <input type="text" id="firstYearReduction" value="\${reductionSim.firstYearReduction}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">1年目 削減金額</label>
+                                <input type="text" id="firstYearAmount" value="\${reductionSim.firstYearAmount}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">2年目以降 期間</label>
+                                <input type="text" id="secondYearOnwardMonths" value="\${reductionSim.secondYearOnwardMonths}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">2年目以降 削減電力</label>
+                                <input type="text" id="secondYearOnwardReduction" value="\${reductionSim.secondYearOnwardReduction}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">2年目以降 削減金額</label>
+                                <input type="text" id="secondYearOnwardAmount" value="\${reductionSim.secondYearOnwardAmount}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単価 [円]</label>
+                                <input type="text" id="unitPrice" value="\${reductionSim.unitPrice}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                        </div>
+                    </div>
                 </div>
+                
+                <script>
+                    function addEquipment() {
+                        const list = document.getElementById('equipment-list');
+                        const index = list.children.length;
+                        const html = \`
+                            <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${index}">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h4 class="font-bold">機器 \${index + 1}</h4>
+                                    <button type="button" onclick="removeEquipment(\${index})" class="text-red-600 hover:text-red-800">
+                                        <i class="fas fa-trash"></i> 削除
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-4 gap-3">
+                                    <div><label class="block text-xs mb-1">空調場所</label><input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm"></div>
+                                    <div><label class="block text-xs mb-1">メーカー</label><input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm"></div>
+                                    <div><label class="block text-xs mb-1">室外機型番</label><input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm"></div>
+                                    <div><label class="block text-xs mb-1">冷房定格電力 [kw]</label><input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                                    <div><label class="block text-xs mb-1">暖房定格電力 [kw]</label><input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                                    <div><label class="block text-xs mb-1">台数</label><input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="1"></div>
+                                    <div><label class="block text-xs mb-1">圧縮機稼働率 [%]</label><input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="35%"></div>
+                                    <div><label class="block text-xs mb-1">冷媒種類</label><input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="R410A"></div>
+                                    <div><label class="block text-xs mb-1">冷媒封入量 [kg]</label><input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                                    <div><label class="block text-xs mb-1">冷媒追加量 [kg]</label><input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                                    <div><label class="block text-xs mb-1">冷房 時間/日</label><input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
+                                    <div><label class="block text-xs mb-1">冷房 日/月</label><input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
+                                    <div><label class="block text-xs mb-1">冷房 月/年</label><input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="5"></div>
+                                    <div><label class="block text-xs mb-1">冷房電力量 [kwh]</label><input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
+                                    <div><label class="block text-xs mb-1">暖房 時間/日</label><input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
+                                    <div><label class="block text-xs mb-1">暖房 日/月</label><input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
+                                    <div><label class="block text-xs mb-1">暖房 月/年</label><input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="4"></div>
+                                    <div><label class="block text-xs mb-1">暖房電力量 [kwh]</label><input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
+                                    <div><label class="block text-xs mb-1">年間合計 [kwh]</label><input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" readonly></div>
+                                </div>
+                            </div>
+                        \`;
+                        list.insertAdjacentHTML('beforeend', html);
+                    }
+                    
+                    function removeEquipment(index) {
+                        const list = document.getElementById('equipment-list');
+                        const items = Array.from(list.children);
+                        if (items.length > 1) {
+                            items[index].remove();
+                            // Re-index
+                            Array.from(list.children).forEach((item, i) => {
+                                item.dataset.index = i;
+                                item.querySelector('h4').textContent = \`機器 \${i + 1}\`;
+                            });
+                        } else {
+                            alert('最低1つの機器が必要です');
+                        }
+                    }
+                </script>
             \`;
         }
         
@@ -2380,6 +2610,9 @@ app.get('/report/:id/edit', async (c) => {
                     case 'current_analysis':
                         updatedData = saveCurrentAnalysisData();
                         break;
+                    case 'spec_calculation':
+                        updatedData = saveSpecCalculationData();
+                        break;
                     case 'proposal_draft':
                         updatedData = saveProposalDraftData();
                         break;
@@ -2473,6 +2706,116 @@ app.get('/report/:id/edit', async (c) => {
             ca.totalNonAcUsage = totalNonAcUsage;
             ca.acUsageRate = (totalAcUsage / totalUsage * 100).toFixed(1);
             ca.nonAcUsageRate = (totalNonAcUsage / totalUsage * 100).toFixed(1);
+            
+            return data;
+        }
+        
+        // 空調仕様試算データを保存
+        function saveSpecCalculationData() {
+            const data = {...reportData};
+            
+            // 年間空調使用電力量
+            data.specCalculation = data.specCalculation || {};
+            data.specCalculation.annualUsage = document.getElementById('annualUsage').value;
+            
+            // 機器リストを収集
+            const equipmentList = document.getElementById('equipment-list');
+            const equipments = [];
+            
+            Array.from(equipmentList.children).forEach((item, index) => {
+                const location = item.querySelector('.eq-location').value;
+                const manufacturer = item.querySelector('.eq-manufacturer').value;
+                const model = item.querySelector('.eq-model').value;
+                const coolingCapacity = parseFloat(item.querySelector('.eq-cooling-capacity').value) || 0;
+                const heatingCapacity = parseFloat(item.querySelector('.eq-heating-capacity').value) || 0;
+                const units = parseInt(item.querySelector('.eq-units').value) || 1;
+                const operationRate = item.querySelector('.eq-operation-rate').value;
+                const refrigerant = item.querySelector('.eq-refrigerant').value;
+                const refrigerantCharge = parseFloat(item.querySelector('.eq-refrigerant-charge').value) || 0;
+                const additionalCharge = parseFloat(item.querySelector('.eq-additional-charge').value) || 0;
+                const coolingHours = parseInt(item.querySelector('.eq-cooling-hours').value) || 0;
+                const coolingDays = parseInt(item.querySelector('.eq-cooling-days').value) || 0;
+                const coolingMonths = parseInt(item.querySelector('.eq-cooling-months').value) || 0;
+                const heatingHours = parseInt(item.querySelector('.eq-heating-hours').value) || 0;
+                const heatingDays = parseInt(item.querySelector('.eq-heating-days').value) || 0;
+                const heatingMonths = parseInt(item.querySelector('.eq-heating-months').value) || 0;
+                
+                // 自動計算
+                const operationRateValue = parseFloat(operationRate.replace('%', '')) / 100;
+                const coolingUsage = Math.round(coolingCapacity * units * coolingHours * coolingDays * coolingMonths * operationRateValue);
+                const heatingUsage = Math.round(heatingCapacity * units * heatingHours * heatingDays * heatingMonths * operationRateValue);
+                const totalUsage = coolingUsage + heatingUsage;
+                
+                equipments.push({
+                    location,
+                    manufacturer,
+                    model,
+                    coolingCapacity,
+                    heatingCapacity,
+                    units,
+                    operationRate,
+                    refrigerant,
+                    refrigerantCharge,
+                    additionalCharge,
+                    coolingHours,
+                    coolingDays,
+                    coolingMonths,
+                    coolingUsage: coolingUsage.toLocaleString(),
+                    heatingHours,
+                    heatingDays,
+                    heatingMonths,
+                    heatingUsage: heatingUsage.toLocaleString(),
+                    totalUsage: totalUsage.toLocaleString()
+                });
+            });
+            
+            data.specCalculation.equipments = equipments;
+            
+            // 合計値を計算
+            let totalCapacityCooling = 0;
+            let totalCapacityHeating = 0;
+            let totalUnits = 0;
+            let totalRefrigerantCharge = 0;
+            let totalAdditionalCharge = 0;
+            let totalCoolingUsage = 0;
+            let totalHeatingUsage = 0;
+            let totalUsage = 0;
+            
+            equipments.forEach(eq => {
+                totalCapacityCooling += eq.coolingCapacity;
+                totalCapacityHeating += eq.heatingCapacity;
+                totalUnits += eq.units;
+                totalRefrigerantCharge += eq.refrigerantCharge;
+                totalAdditionalCharge += eq.additionalCharge;
+                totalCoolingUsage += parseInt(eq.coolingUsage.replace(/,/g, '')) || 0;
+                totalHeatingUsage += parseInt(eq.heatingUsage.replace(/,/g, '')) || 0;
+                totalUsage += parseInt(eq.totalUsage.replace(/,/g, '')) || 0;
+            });
+            
+            data.specCalculation.totals = {
+                totalCapacityCooling: totalCapacityCooling.toFixed(2),
+                totalCapacityHeating: totalCapacityHeating.toFixed(2),
+                totalUnits,
+                totalRefrigerantCharge: totalRefrigerantCharge.toFixed(1),
+                totalAdditionalCharge: totalAdditionalCharge.toFixed(1),
+                totalCoolingUsage: totalCoolingUsage.toLocaleString(),
+                totalHeatingUsage: totalHeatingUsage.toLocaleString(),
+                totalUsage: totalUsage.toLocaleString()
+            };
+            
+            // 削減シミュレーション
+            data.specCalculation.reductionSimulation = {
+                reductionMethod: document.getElementById('reductionMethod').value,
+                targetCapacity: document.getElementById('targetCapacity').value,
+                reductionRate: document.getElementById('reductionRate').value,
+                firstYearMonths: document.getElementById('firstYearMonths').value,
+                firstYearReduction: document.getElementById('firstYearReduction').value,
+                firstYearAmount: document.getElementById('firstYearAmount').value,
+                secondYearOnwardMonths: document.getElementById('secondYearOnwardMonths').value,
+                secondYearOnwardReduction: document.getElementById('secondYearOnwardReduction').value,
+                secondYearOnwardAmount: document.getElementById('secondYearOnwardAmount').value,
+                unitPrice: document.getElementById('unitPrice').value
+            };
             
             return data;
         }
@@ -2676,40 +3019,175 @@ function renderCurrentAnalysis(data: any): string {
 }
 
 function renderSpecCalculation(data: any): string {
-  const { customer, airConditioners } = data;
+  const { customer, specCalculation } = data;
+  const spec = specCalculation || {};
+  const equipments = spec.equipments || [];
+  const totals = spec.totals || {};
+  const reduction = spec.reductionSimulation || {};
   
   return `
-    <div class="space-y-8">
+    <div class="space-y-8 text-sm">
       <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
-        <h1 class="text-3xl font-bold mb-2">空調仕様試算書</h1>
+        <h1 class="text-2xl font-bold mb-2">本工事対象空調機の使用電力・削減シミュレーション</h1>
         <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
       </div>
       
-      <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">顧客情報</h2>
-        <p><strong>顧客名:</strong> ${customer.name || ''}</p>
-        <p><strong>施設名:</strong> ${customer.facility_name || ''}</p>
+      <div class="mb-4">
+        <p class="text-gray-700">本工事対象空調機の仕様と稼働想定より、削減対象となる <strong>年間空調使用電力量（年間）</strong> 及び <strong>削減金額（年間）</strong> を算出します。</p>
+        <p class="mt-2"><strong>年間空調使用電力量：${spec.annualUsage || '360,296 kwh'}</strong></p>
       </div>
       
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">空調機器仕様</h2>
-        ${airConditioners.map((ac: any, index: number) => `
-          <div class="mb-6 p-4 border border-gray-300 rounded">
-            <h3 class="font-bold mb-2">機器 ${index + 1}: ${ac.air_condition_location || ''}</h3>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <p><strong>メーカー:</strong> ${ac.manufacturer || ''}</p>
-                <p><strong>型番:</strong> ${ac.outdoor_model || ''}</p>
-                <p><strong>冷媒種類:</strong> ${ac.refrigerant_type || ''}</p>
-              </div>
-              <div>
-                <p><strong>冷房消費電力:</strong> ${ac.rated_power_cooling || ''} kW</p>
-                <p><strong>暖房消費電力:</strong> ${ac.rated_power_heating || ''} kW</p>
-                <p><strong>冷媒封入量:</strong> ${ac.standard_refrigerant_amount || ''} kg</p>
-              </div>
-            </div>
-          </div>
-        `).join('')}
+        <h2 class="text-lg font-bold mb-4 bg-blue-100 p-2">■ 空調使用電力量積算</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-gray-300 text-xs">
+            <thead>
+              <tr class="bg-gray-100">
+                <th class="border border-gray-300 p-1">空調場所</th>
+                <th class="border border-gray-300 p-1">メーカー</th>
+                <th class="border border-gray-300 p-1">室外機型番</th>
+                <th class="border border-gray-300 p-1">冷房<br>[kw]</th>
+                <th class="border border-gray-300 p-1">暖房<br>[kw]</th>
+                <th class="border border-gray-300 p-1">台数</th>
+                <th class="border border-gray-300 p-1">稼働率<br>[%]</th>
+                <th class="border border-gray-300 p-1">冷媒</th>
+                <th class="border border-gray-300 p-1">封入量<br>[kg]</th>
+                <th class="border border-gray-300 p-1">追加量<br>[kg]</th>
+                <th class="border border-gray-300 p-1" colspan="3">冷房</th>
+                <th class="border border-gray-300 p-1">冷房電力<br>[kwh]</th>
+                <th class="border border-gray-300 p-1" colspan="3">暖房</th>
+                <th class="border border-gray-300 p-1">暖房電力<br>[kwh]</th>
+                <th class="border border-gray-300 p-1">年間合計<br>[kwh]</th>
+              </tr>
+              <tr class="bg-gray-50">
+                <th class="border border-gray-300 p-1" colspan="10"></th>
+                <th class="border border-gray-300 p-1">時/日</th>
+                <th class="border border-gray-300 p-1">日/月</th>
+                <th class="border border-gray-300 p-1">月/年</th>
+                <th class="border border-gray-300 p-1"></th>
+                <th class="border border-gray-300 p-1">時/日</th>
+                <th class="border border-gray-300 p-1">日/月</th>
+                <th class="border border-gray-300 p-1">月/年</th>
+                <th class="border border-gray-300 p-1" colspan="2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${equipments.map((eq: any, i: number) => `
+                <tr>
+                  <td class="border border-gray-300 p-1">${eq.location || ''}</td>
+                  <td class="border border-gray-300 p-1">${eq.manufacturer || ''}</td>
+                  <td class="border border-gray-300 p-1">${eq.model || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right">${eq.coolingCapacity || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right">${eq.heatingCapacity || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.units || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.operationRate || ''}</td>
+                  <td class="border border-gray-300 p-1">${eq.refrigerant || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right">${eq.refrigerantCharge || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right">${eq.additionalCharge || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.coolingHours || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.coolingDays || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.coolingMonths || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right font-bold">${eq.coolingUsage || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.heatingHours || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.heatingDays || ''}</td>
+                  <td class="border border-gray-300 p-1 text-center">${eq.heatingMonths || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right font-bold">${eq.heatingUsage || ''}</td>
+                  <td class="border border-gray-300 p-1 text-right font-bold bg-yellow-50">${eq.totalUsage || ''}</td>
+                </tr>
+              `).join('')}
+              <tr class="bg-blue-50 font-bold">
+                <td class="border border-gray-300 p-1" colspan="3">合計</td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalCapacityCooling || ''}</td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalCapacityHeating || ''}</td>
+                <td class="border border-gray-300 p-1 text-center">${totals.totalUnits || ''}</td>
+                <td class="border border-gray-300 p-1"></td>
+                <td class="border border-gray-300 p-1"></td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalRefrigerantCharge || ''}</td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalAdditionalCharge || ''}</td>
+                <td class="border border-gray-300 p-1" colspan="3"></td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalCoolingUsage || ''}</td>
+                <td class="border border-gray-300 p-1" colspan="3"></td>
+                <td class="border border-gray-300 p-1 text-right">${totals.totalHeatingUsage || ''}</td>
+                <td class="border border-gray-300 p-1 text-right bg-yellow-100">${totals.totalUsage || ''}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-2 text-xs text-gray-600">空調暦年利用の使用電力量：${totals.totalUsage || ''}</p>
+      </div>
+      
+      <div class="mb-8">
+        <h2 class="text-lg font-bold mb-4 bg-green-100 p-2">■ 本工事対象空調・電力量削減シミュレーション</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-gray-300 text-xs">
+            <thead>
+              <tr class="bg-gray-100">
+                <th class="border border-gray-300 p-2" rowspan="2">削減方法案</th>
+                <th class="border border-gray-300 p-2" rowspan="2">削減可能量</th>
+                <th class="border border-gray-300 p-2" rowspan="2">対象電力</th>
+                <th class="border border-gray-300 p-2" colspan="2">年間削減量適用期間</th>
+                <th class="border border-gray-300 p-2" colspan="2">削減量</th>
+                <th class="border border-gray-300 p-2" rowspan="2">単価<br>[円]</th>
+                <th class="border border-gray-300 p-2" colspan="2">削減金額（年間）</th>
+              </tr>
+              <tr class="bg-gray-100">
+                <th class="border border-gray-300 p-2">1年目</th>
+                <th class="border border-gray-300 p-2">2年目以降</th>
+                <th class="border border-gray-300 p-2">1年目</th>
+                <th class="border border-gray-300 p-2">2年目以降</th>
+                <th class="border border-gray-300 p-2">1年目</th>
+                <th class="border border-gray-300 p-2">2年目以降</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="border border-gray-300 p-2">${reduction.reductionMethod || '①省電力機（インバータ）'}</td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.targetCapacity || '281kw'}</td>
+                <td class="border border-gray-300 p-2 text-center">${reduction.firstYearMonths || '0 ヶ月'}</td>
+                <td class="border border-gray-300 p-2 text-center">${reduction.secondYearOnwardMonths || '12 ヶ月'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.firstYearReduction || '0 kw'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold">${reduction.secondYearOnwardReduction || '1,012 kw'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.unitPrice || '1,200.00 円'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.firstYearAmount || '0 円'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">${reduction.secondYearOnwardAmount || '1,214,957 円'}</td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 p-2">②使用電力量削減</td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2 text-right">${spec.annualUsage || '360,296kwh'}</td>
+                <td class="border border-gray-300 p-2" colspan="2" rowspan="2">①</td>
+                <td class="border border-gray-300 p-2 text-right">30 %</td>
+                <td class="border border-gray-300 p-2 text-right font-bold" rowspan="2">108,089 kwh</td>
+                <td class="border border-gray-300 p-2 text-right" rowspan="2">30.00 円</td>
+                <td class="border border-gray-300 p-2 text-right" rowspan="2">3,242,663 円</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50" rowspan="2">3,242,663 円</td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 p-2">③CO2削減金額</td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2"></td>
+              </tr>
+              <tr>
+                <td class="border border-gray-300 p-2">④省エネ削減金額</td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2" colspan="2"></td>
+                <td class="border border-gray-300 p-2 text-right">108,089 kwh</td>
+                <td class="border border-gray-300 p-2 text-right font-bold">108,089 kwh</td>
+                <td class="border border-gray-300 p-2 text-right">0.00 円</td>
+                <td class="border border-gray-300 p-2 text-right">0 円</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">0 円</td>
+              </tr>
+              <tr class="bg-blue-50 font-bold">
+                <td class="border border-gray-300 p-2" colspan="8">合計</td>
+                <td class="border border-gray-300 p-2 text-right">3,242,663 円</td>
+                <td class="border border-gray-300 p-2 text-right bg-yellow-100">4,457,620 円</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;

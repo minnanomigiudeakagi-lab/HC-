@@ -1424,7 +1424,9 @@ async function createReport(reportType) {
             airConditioners: airConditionersWithMeasurements,
             generatedAt: new Date().toISOString(),
             // 現状分析試算用のデフォルトデータ
-            currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null
+            currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
+            // 空調仕様試算用のデフォルトデータ
+            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(customer, airConditionersWithMeasurements) : null
         };
 
         // 帳票を保存
@@ -1516,6 +1518,100 @@ function generateCurrentAnalysisData(customer, airConditioners) {
         // CO2・省エネ
         co2Factor: 0.00, // t-CO2/kWh（設定可能）
         energySavingPrice: 0.00 // 円/kWh（設定可能）
+    };
+}
+
+// 空調仕様試算のデフォルトデータを生成
+function generateSpecCalculationData(customer, airConditioners) {
+    const equipments = airConditioners.map((ac, index) => {
+        const coolingCapacity = parseFloat(ac.rated_power_cooling) || 30.40;
+        const heatingCapacity = parseFloat(ac.rated_power_heating) || 28.00;
+        const units = parseInt(ac.unit_number) || 1;
+        const operationRate = '35%';
+        const operationRateValue = 0.35;
+        const refrigerant = ac.refrigerant_type || 'R410A';
+        const refrigerantCharge = parseFloat(ac.standard_refrigerant_amount) || 18.5;
+        const additionalCharge = parseFloat(ac.additional_refrigerant_amount) || 13.0;
+        const coolingHours = 16;
+        const coolingDays = 26;
+        const coolingMonths = 5;
+        const heatingHours = 16;
+        const heatingDays = 26;
+        const heatingMonths = 4;
+        
+        const coolingUsage = Math.round(coolingCapacity * units * coolingHours * coolingDays * coolingMonths * operationRateValue);
+        const heatingUsage = Math.round(heatingCapacity * units * heatingHours * heatingDays * heatingMonths * operationRateValue);
+        const totalUsage = coolingUsage + heatingUsage;
+        
+        return {
+            location: ac.air_condition_location || `ホール${index + 1}`,
+            manufacturer: ac.manufacturer || 'ダイキン',
+            model: ac.outdoor_model || 'RXMP500DA/335DA',
+            coolingCapacity,
+            heatingCapacity,
+            units,
+            operationRate,
+            refrigerant,
+            refrigerantCharge,
+            additionalCharge,
+            coolingHours,
+            coolingDays,
+            coolingMonths,
+            coolingUsage: coolingUsage.toLocaleString(),
+            heatingHours,
+            heatingDays,
+            heatingMonths,
+            heatingUsage: heatingUsage.toLocaleString(),
+            totalUsage: totalUsage.toLocaleString()
+        };
+    });
+    
+    // 合計値を計算
+    let totalCapacityCooling = 0;
+    let totalCapacityHeating = 0;
+    let totalUnits = 0;
+    let totalRefrigerantCharge = 0;
+    let totalAdditionalCharge = 0;
+    let totalCoolingUsage = 0;
+    let totalHeatingUsage = 0;
+    let totalUsage = 0;
+    
+    equipments.forEach(eq => {
+        totalCapacityCooling += eq.coolingCapacity;
+        totalCapacityHeating += eq.heatingCapacity;
+        totalUnits += eq.units;
+        totalRefrigerantCharge += eq.refrigerantCharge;
+        totalAdditionalCharge += eq.additionalCharge;
+        totalCoolingUsage += parseInt(eq.coolingUsage.replace(/,/g, '')) || 0;
+        totalHeatingUsage += parseInt(eq.heatingUsage.replace(/,/g, '')) || 0;
+        totalUsage += parseInt(eq.totalUsage.replace(/,/g, '')) || 0;
+    });
+    
+    return {
+        annualUsage: totalUsage.toLocaleString() + ' kwh',
+        equipments,
+        totals: {
+            totalCapacityCooling: totalCapacityCooling.toFixed(2),
+            totalCapacityHeating: totalCapacityHeating.toFixed(2),
+            totalUnits,
+            totalRefrigerantCharge: totalRefrigerantCharge.toFixed(1),
+            totalAdditionalCharge: totalAdditionalCharge.toFixed(1),
+            totalCoolingUsage: totalCoolingUsage.toLocaleString(),
+            totalHeatingUsage: totalHeatingUsage.toLocaleString(),
+            totalUsage: totalUsage.toLocaleString()
+        },
+        reductionSimulation: {
+            reductionMethod: '①省電力機（インバータ）',
+            targetCapacity: totalCapacityCooling.toFixed(0) + 'kw',
+            reductionRate: '30 %',
+            firstYearMonths: '0 ヶ月',
+            firstYearReduction: '0 kw',
+            firstYearAmount: '0 円',
+            secondYearOnwardMonths: '12 ヶ月',
+            secondYearOnwardReduction: Math.round(totalUsage * 0.3 / 1000).toLocaleString() + ' kw',
+            secondYearOnwardAmount: Math.round(totalUsage * 0.3 * 30).toLocaleString() + ' 円',
+            unitPrice: '1,200.00 円'
+        }
     };
 }
 
