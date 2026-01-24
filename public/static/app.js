@@ -160,6 +160,9 @@ async function startMeasurementBefore(customerId, acId) {
         hideAllSections();
         document.getElementById('measurement-form-before').classList.remove('hidden');
         
+        // フォームをクリア
+        clearMeasurementFormBefore();
+        
         // 基本情報を自動設定
         document.getElementById('mb-customer-id').value = customerId;
         document.getElementById('mb-ac-id').value = acId;
@@ -191,6 +194,9 @@ async function startMeasurementAfter(customerId, acId) {
         
         hideAllSections();
         document.getElementById('measurement-form-after').classList.remove('hidden');
+        
+        // フォームをクリア
+        clearMeasurementFormAfter();
         
         // 基本情報を自動設定
         document.getElementById('ma-customer-id').value = customerId;
@@ -440,6 +446,11 @@ async function loadCustomerDetail(customerId) {
 }
 
 function clearCustomerForm() {
+    // フォームタイトルを新規登録に戻す
+    document.getElementById('customer-form-title').innerHTML = '<i class="fas fa-user-plus mr-2"></i>顧客登録';
+    // 隠しIDをクリア
+    document.getElementById('customer-edit-id').value = '';
+    
     document.getElementById('customer-name').value = '';
     document.getElementById('facility-name').value = '';
     document.getElementById('address').value = '';
@@ -455,6 +466,8 @@ function clearCustomerForm() {
 }
 
 async function saveCustomer() {
+    const editId = document.getElementById('customer-edit-id').value;
+    
     const data = {
         customer_name: document.getElementById('customer-name').value,
         facility_name: document.getElementById('facility-name').value,
@@ -477,11 +490,56 @@ async function saveCustomer() {
     }
     
     try {
-        await axios.post('/api/customers', data);
-        alert('顧客を登録しました');
-        showCustomers();
+        if (editId) {
+            // 更新モード
+            await axios.put(`/api/customers/${editId}`, data);
+            alert('顧客情報を更新しました');
+            showCustomerDetail(editId);
+        } else {
+            // 新規登録モード
+            await axios.post('/api/customers', data);
+            alert('顧客を登録しました');
+            showCustomers();
+        }
     } catch (error) {
-        alert('顧客の登録に失敗しました: ' + (error.response?.data?.error || error.message));
+        alert('顧客の保存に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+async function editCustomer() {
+    if (!currentCustomerId) {
+        alert('顧客が選択されていません');
+        return;
+    }
+    
+    try {
+        // 顧客データを取得
+        const response = await axios.get(`/api/customers/${currentCustomerId}`);
+        const customer = response.data.customer;
+        
+        // フォームタイトルを変更
+        document.getElementById('customer-form-title').innerHTML = '<i class="fas fa-edit mr-2"></i>顧客情報編集';
+        
+        // フォームに値を設定
+        document.getElementById('customer-edit-id').value = customer.id;
+        document.getElementById('customer-name').value = customer.name || '';
+        document.getElementById('facility-name').value = customer.facility_name || '';
+        document.getElementById('address').value = customer.address || '';
+        document.getElementById('contact-person').value = customer.contact_person || '';
+        document.getElementById('contact-email').value = customer.email || '';
+        document.getElementById('contact-phone').value = customer.phone || '';
+        document.getElementById('power-company').value = customer.power_company || '';
+        document.getElementById('contract-type').value = customer.power_contract_type || '';
+        document.getElementById('contract-power').value = customer.contract_power || '';
+        document.getElementById('basic-rate').value = customer.monthly_basic_charge || '';
+        document.getElementById('power-rate').value = customer.power_unit_price || '';
+        document.getElementById('notes').value = customer.notes || '';
+        
+        // フォームを表示
+        hideAllSections();
+        document.getElementById('customer-form').classList.remove('hidden');
+    } catch (error) {
+        alert('顧客情報の取得に失敗しました: ' + (error.response?.data?.error || error.message));
     }
 }
 
@@ -772,6 +830,88 @@ async function deleteMeasurement(measurementId) {
     } catch (error) {
         alert('測定データの削除に失敗しました: ' + (error.response?.data?.error || error.message));
     }
+}
+
+// 交換前測定フォームのクリア
+function clearMeasurementFormBefore() {
+    // 基本情報
+    document.getElementById('mb-measurement-date').value = '';
+    document.getElementById('mb-measurer-name').value = '';
+    document.getElementById('mb-refrigerant-recovery').value = '';
+    document.getElementById('mb-natural-refrigerant-type').value = '';
+    document.getElementById('mb-natural-refrigerant-amount').value = '';
+    document.getElementById('mb-filling-rate').value = '';
+    
+    // 室内機データ
+    document.getElementById('mb-indoor-intake-temp').value = '';
+    document.getElementById('mb-indoor-discharge-temp').value = '';
+    document.getElementById('mb-outdoor-temp').value = '';
+    
+    // 室外機データ（10回分）
+    for (let i = 1; i <= 10; i++) {
+        document.getElementById(`mb-outdoor-freq-${i}`).value = '';
+        document.getElementById(`mb-outdoor-amp-${i}`).value = '';
+    }
+    
+    // その他測定データ
+    document.getElementById('mb-discharge-refrigerant-temp').value = '';
+    document.getElementById('mb-intake-refrigerant-temp').value = '';
+    document.getElementById('mb-liquid-pipe-temp').value = '';
+    document.getElementById('mb-gas-pipe-temp').value = '';
+    document.getElementById('mb-operation-pressure').value = '';
+    document.getElementById('mb-operation-pressure-low').value = '';
+    
+    // システム情報
+    document.getElementById('mb-correction-pressure-high').value = '';
+    document.getElementById('mb-correction-pressure-low').value = '';
+    document.getElementById('mb-switch-system').value = '';
+    document.getElementById('mb-equipment-type').value = '';
+    document.getElementById('mb-notes').value = '';
+    
+    // 平均値
+    document.getElementById('mb-avg-freq').value = '';
+    document.getElementById('mb-avg-amp').value = '';
+}
+
+// 交換後測定フォームのクリア
+function clearMeasurementFormAfter() {
+    // 基本情報
+    document.getElementById('ma-measurement-date').value = '';
+    document.getElementById('ma-measurer-name').value = '';
+    document.getElementById('ma-refrigerant-recovery').value = '';
+    document.getElementById('ma-natural-refrigerant-type').value = '';
+    document.getElementById('ma-natural-refrigerant-amount').value = '';
+    document.getElementById('ma-filling-rate').value = '';
+    
+    // 室内機データ
+    document.getElementById('ma-indoor-intake-temp').value = '';
+    document.getElementById('ma-indoor-discharge-temp').value = '';
+    document.getElementById('ma-outdoor-temp').value = '';
+    
+    // 室外機データ（10回分）
+    for (let i = 1; i <= 10; i++) {
+        document.getElementById(`ma-outdoor-freq-${i}`).value = '';
+        document.getElementById(`ma-outdoor-amp-${i}`).value = '';
+    }
+    
+    // その他測定データ
+    document.getElementById('ma-discharge-refrigerant-temp').value = '';
+    document.getElementById('ma-intake-refrigerant-temp').value = '';
+    document.getElementById('ma-liquid-pipe-temp').value = '';
+    document.getElementById('ma-gas-pipe-temp').value = '';
+    document.getElementById('ma-operation-pressure').value = '';
+    document.getElementById('ma-operation-pressure-low').value = '';
+    
+    // システム情報
+    document.getElementById('ma-correction-pressure-high').value = '';
+    document.getElementById('ma-correction-pressure-low').value = '';
+    document.getElementById('ma-switch-system').value = '';
+    document.getElementById('ma-equipment-type').value = '';
+    document.getElementById('ma-notes').value = '';
+    
+    // 平均値
+    document.getElementById('ma-avg-freq').value = '';
+    document.getElementById('ma-avg-amp').value = '';
 }
 
 // 平均値を計算（空の値を除外）

@@ -873,13 +873,14 @@ app.get('/', (c) => {
             <!-- 顧客登録フォーム -->
             <div id="customer-form" class="hidden">
                 <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-3xl font-bold"><i class="fas fa-user-plus mr-2"></i>顧客登録</h2>
+                    <h2 class="text-3xl font-bold" id="customer-form-title"><i class="fas fa-user-plus mr-2"></i>顧客登録</h2>
                     <button onclick="showCustomers()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
                         <i class="fas fa-arrow-left mr-2"></i>戻る
                     </button>
                 </div>
                 
                 <div class="bg-white rounded-lg shadow p-6">
+                    <input type="hidden" id="customer-edit-id">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label class="block text-sm font-medium mb-2">顧客名 *</label>
@@ -946,9 +947,14 @@ app.get('/', (c) => {
             <div id="customer-detail" class="hidden">
                 <div class="flex justify-between items-center mb-6">
                     <h2 class="text-3xl font-bold"><i class="fas fa-user mr-2"></i>顧客詳細</h2>
-                    <button onclick="showCustomers()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
-                        <i class="fas fa-arrow-left mr-2"></i>戻る
-                    </button>
+                    <div class="space-x-2">
+                        <button onclick="editCustomer()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                            <i class="fas fa-edit mr-2"></i>編集
+                        </button>
+                        <button onclick="showCustomers()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                            <i class="fas fa-arrow-left mr-2"></i>戻る
+                        </button>
+                    </div>
                 </div>
                 
                 <div class="bg-white rounded-lg shadow p-6 mb-6">
