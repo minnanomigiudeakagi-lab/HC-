@@ -828,6 +828,25 @@ app.get('/api/reports/:id', async (c) => {
   }
 });
 
+// 帳票更新
+app.put('/api/reports/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const data = await c.req.json();
+    
+    await c.env.DB.prepare(`
+      UPDATE reports 
+      SET report_data = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(data.report_data, id).run();
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('帳票更新エラー:', error);
+    return c.json({ error: '帳票更新エラー', details: error.message }, 500);
+  }
+});
+
 // 帳票削除
 app.delete('/api/reports/:id', async (c) => {
   try {
@@ -1990,6 +2009,9 @@ app.get('/report/:id', async (c) => {
 </head>
 <body class="bg-white">
     <div class="no-print fixed top-4 right-4 space-x-2">
+        <button onclick="window.location.href='/report/${id}/edit'" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
+            <i class="fas fa-edit mr-2"></i>編集
+        </button>
         <button onclick="window.print()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
             <i class="fas fa-print mr-2"></i>印刷
         </button>
@@ -2006,6 +2028,410 @@ app.get('/report/:id', async (c) => {
     `);
   } catch (error) {
     console.error('帳票表示エラー:', error);
+    return c.html('<h1>エラーが発生しました</h1>');
+  }
+});
+
+// 帳票編集ページ
+app.get('/report/:id/edit', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const report = await c.env.DB.prepare('SELECT * FROM reports WHERE id = ?').bind(id).first();
+    
+    if (!report) {
+      return c.html('<h1>帳票が見つかりません</h1>');
+    }
+    
+    const reportData = JSON.parse(report.report_data);
+    
+    return c.html(`
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${report.report_name}の編集</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-bold">
+                    <i class="fas fa-edit mr-2"></i>${report.report_name}の編集
+                </h1>
+                <div class="space-x-2">
+                    <button onclick="saveReport()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-save mr-2"></i>保存
+                    </button>
+                    <button onclick="window.close()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-times mr-2"></i>キャンセル
+                    </button>
+                </div>
+            </div>
+            
+            <div id="edit-form" class="bg-white rounded-lg shadow p-6">
+                <!-- 編集フォームはJavaScriptで動的に生成 -->
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script>
+        const reportId = ${id};
+        const reportType = '${report.report_type}';
+        const reportData = ${JSON.stringify(reportData)};
+        
+        // ページ読み込み時に編集フォームを生成
+        document.addEventListener('DOMContentLoaded', () => {
+            renderEditForm();
+        });
+        
+        // 編集フォームを描画
+        function renderEditForm() {
+            const container = document.getElementById('edit-form');
+            
+            switch(reportType) {
+                case 'current_analysis':
+                    container.innerHTML = renderCurrentAnalysisEditForm();
+                    break;
+                case 'spec_calculation':
+                    container.innerHTML = renderSpecCalculationEditForm();
+                    break;
+                case 'proposal_draft':
+                    container.innerHTML = renderProposalDraftEditForm();
+                    break;
+                case 'estimate':
+                    container.innerHTML = renderEstimateEditForm();
+                    break;
+                case 'customer_proposal':
+                    container.innerHTML = renderCustomerProposalEditForm();
+                    break;
+                default:
+                    container.innerHTML = '<p>不明な帳票タイプです</p>';
+            }
+        }
+        
+        // 現状分析試算の編集フォーム
+        function renderCurrentAnalysisEditForm() {
+            const ca = reportData.currentAnalysis || {};
+            const months = ca.months || [];
+            const monthlyUsage = ca.rate2?.monthlyUsage || [];
+            
+            return \`
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">契約情報</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">電力単価（円/kWh）</label>
+                                <input type="number" step="0.01" id="powerUnitPrice" value="\${ca.powerUnitPrice || 30.0}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">契約電力（kW）</label>
+                                <input type="number" step="0.1" id="contractPower" value="\${ca.contractPower || 1200.0}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">月額基本料金（円）</label>
+                                <input type="number" step="0.01" id="monthlyBasicCharge" value="\${ca.monthlyBasicCharge || 0}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">補正空調割合（%）</label>
+                                <input type="number" step="0.1" id="acCorrectionRate" value="\${ca.acCorrectionRate || 30.0}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">月別使用電力量（kWh）</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full border-collapse border border-gray-300">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        \${months.map((month, i) => \`<th class="border border-gray-300 p-2 text-sm">\${month}</th>\`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        \${months.map((month, i) => \`
+                                            <td class="border border-gray-300 p-2">
+                                                <input type="number" id="usage_\${i}" value="\${monthlyUsage[i] || 60000}" class="w-full px-2 py-1 border rounded text-right">
+                                            </td>
+                                        \`).join('')}
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">CO2・省エネ係数</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">CO2係数（t-CO2/kWh）</label>
+                                <input type="number" step="0.0001" id="co2Factor" value="\${ca.co2Factor || 0.00}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">省エネ単価（円/kWh）</label>
+                                <input type="number" step="0.01" id="energySavingPrice" value="\${ca.energySavingPrice || 0.00}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            \`;
+        }
+        
+        // 空調仕様試算の編集フォーム
+        function renderSpecCalculationEditForm() {
+            return \`
+                <div class="space-y-6">
+                    <p class="text-gray-600">空調仕様試算は、エアコン機器情報から自動生成されます。</p>
+                    <p class="text-gray-600">編集が必要な場合は、エアコン機器情報を更新してください。</p>
+                </div>
+            \`;
+        }
+        
+        // 提案原案の編集フォーム
+        function renderProposalDraftEditForm() {
+            const proposal = reportData.proposalDraft || {};
+            
+            return \`
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">提案の概要</label>
+                        <textarea id="proposalOverview" rows="4" class="w-full px-4 py-2 border rounded-lg">\${proposal.overview || 'この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。'}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">期待される効果</label>
+                        <textarea id="expectedEffects" rows="6" class="w-full px-4 py-2 border rounded-lg">\${proposal.effects || '- 電力消費量の削減\\n- CO2排出量の削減\\n- 電気料金の削減\\n- 環境負荷の低減'}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">備考</label>
+                        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg">\${proposal.notes || ''}</textarea>
+                    </div>
+                </div>
+            \`;
+        }
+        
+        // 見積書の編集フォーム
+        function renderEstimateEditForm() {
+            const estimate = reportData.estimate || {};
+            const items = estimate.items || reportData.airConditioners.map((ac, i) => ({
+                name: \`\${ac.air_condition_location} エアコン更新工事\`,
+                quantity: 1,
+                unit: '式',
+                unitPrice: 0,
+                amount: 0
+            }));
+            
+            let html = \`
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold mb-4">見積項目</h3>
+                        <div id="estimate-items">
+            \`;
+            
+            items.forEach((item, i) => {
+                html += \`
+                    <div class="mb-4 p-4 border rounded-lg">
+                        <div class="grid grid-cols-6 gap-4">
+                            <div class="col-span-2">
+                                <label class="block text-sm font-medium mb-2">項目名</label>
+                                <input type="text" id="itemName_\${i}" value="\${item.name}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">数量</label>
+                                <input type="number" id="itemQty_\${i}" value="\${item.quantity}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単位</label>
+                                <input type="text" id="itemUnit_\${i}" value="\${item.unit}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単価（円）</label>
+                                <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice}" class="w-full px-4 py-2 border rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">金額（円）</label>
+                                <input type="number" id="itemAmount_\${i}" value="\${item.amount}" class="w-full px-4 py-2 border rounded-lg" readonly>
+                            </div>
+                        </div>
+                    </div>
+                \`;
+            });
+            
+            html += \`
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">備考</label>
+                        <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || '- 上記金額は税込価格です\\n- 見積有効期限: 発行日より30日間\\n- 支払条件: 工事完了後、請求書発行月末締め翌月末払い'}</textarea>
+                    </div>
+                </div>
+            \`;
+            
+            return html;
+        }
+        
+        // お客様ご提案の編集フォーム
+        function renderCustomerProposalEditForm() {
+            const proposal = reportData.customerProposal || {};
+            
+            return \`
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">挨拶文</label>
+                        <textarea id="greeting" rows="3" class="w-full px-4 py-2 border rounded-lg">\${proposal.greeting || '平素は格別のお引き立てを賜り、厚く御礼申し上げます。\\nこの度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。'}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">ご提案内容</label>
+                        <textarea id="proposalContent" rows="6" class="w-full px-4 py-2 border rounded-lg">\${proposal.content || '現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、以下のメリットが期待できます。'}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">メリット</label>
+                        <textarea id="benefits" rows="6" class="w-full px-4 py-2 border rounded-lg">\${proposal.benefits || '- 電力消費量の削減: 最新機種は従来機種に比べて30-50%の省エネ性能を実現\\n- 電気料金の削減: 年間で大幅なコスト削減が可能\\n- CO2排出量の削減: 環境負荷の低減に貢献\\n- 快適性の向上: 最新の空調制御技術により、より快適な室内環境を実現'}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">結びの言葉</label>
+                        <textarea id="closing" rows="3" class="w-full px-4 py-2 border rounded-lg">\${proposal.closing || 'ご不明な点がございましたら、お気軽にお問い合わせください。\\n何卒よろしくお願い申し上げます。'}</textarea>
+                    </div>
+                </div>
+            \`;
+        }
+        
+        // 帳票を保存
+        async function saveReport() {
+            try {
+                let updatedData = {...reportData};
+                
+                switch(reportType) {
+                    case 'current_analysis':
+                        updatedData = saveCurrentAnalysisData();
+                        break;
+                    case 'proposal_draft':
+                        updatedData = saveProposalDraftData();
+                        break;
+                    case 'estimate':
+                        updatedData = saveEstimateData();
+                        break;
+                    case 'customer_proposal':
+                        updatedData = saveCustomerProposalData();
+                        break;
+                }
+                
+                await axios.put(\`/api/reports/\${reportId}\`, {
+                    report_data: JSON.stringify(updatedData)
+                });
+                
+                alert('帳票を保存しました');
+                window.opener.location.reload(); // 親ウィンドウをリロード
+                window.close();
+            } catch (error) {
+                console.error('保存エラー:', error);
+                alert('保存に失敗しました: ' + error.message);
+            }
+        }
+        
+        // 現状分析データを保存
+        function saveCurrentAnalysisData() {
+            const data = {...reportData};
+            const ca = data.currentAnalysis;
+            
+            ca.powerUnitPrice = parseFloat(document.getElementById('powerUnitPrice').value);
+            ca.contractPower = parseFloat(document.getElementById('contractPower').value);
+            ca.monthlyBasicCharge = parseFloat(document.getElementById('monthlyBasicCharge').value);
+            ca.acCorrectionRate = parseFloat(document.getElementById('acCorrectionRate').value);
+            ca.co2Factor = parseFloat(document.getElementById('co2Factor').value);
+            ca.energySavingPrice = parseFloat(document.getElementById('energySavingPrice').value);
+            
+            // 月別使用電力量を更新
+            const monthlyUsage = [];
+            for (let i = 0; i < ca.months.length; i++) {
+                monthlyUsage.push(parseFloat(document.getElementById(\`usage_\${i}\`).value) || 0);
+            }
+            ca.rate2.monthlyUsage = monthlyUsage;
+            ca.totalMonthlyUsage = monthlyUsage;
+            
+            // 再計算
+            const totalUsage = monthlyUsage.reduce((sum, val) => sum + val, 0);
+            const minUsage = Math.min(...monthlyUsage);
+            const nonAcUsage = minUsage * (1 - ca.acCorrectionRate / 100);
+            const acMonthlyUsage = monthlyUsage.map(usage => usage - nonAcUsage);
+            const totalAcUsage = acMonthlyUsage.reduce((sum, val) => sum + val, 0);
+            const totalNonAcUsage = nonAcUsage * 12;
+            
+            ca.totalUsage = totalUsage;
+            ca.minUsage = minUsage;
+            ca.nonAcUsage = nonAcUsage;
+            ca.acMonthlyUsage = acMonthlyUsage;
+            ca.acMonthlyUsageFixed = ca.months.map(() => nonAcUsage);
+            ca.totalAcUsage = totalAcUsage;
+            ca.totalNonAcUsage = totalNonAcUsage;
+            ca.acUsageRate = (totalAcUsage / totalUsage * 100).toFixed(1);
+            ca.nonAcUsageRate = (totalNonAcUsage / totalUsage * 100).toFixed(1);
+            
+            return data;
+        }
+        
+        // 提案原案データを保存
+        function saveProposalDraftData() {
+            const data = {...reportData};
+            data.proposalDraft = {
+                overview: document.getElementById('proposalOverview').value,
+                effects: document.getElementById('expectedEffects').value,
+                notes: document.getElementById('proposalNotes').value
+            };
+            return data;
+        }
+        
+        // 見積書データを保存
+        function saveEstimateData() {
+            const data = {...reportData};
+            const items = [];
+            let i = 0;
+            
+            while (document.getElementById(\`itemName_\${i}\`)) {
+                items.push({
+                    name: document.getElementById(\`itemName_\${i}\`).value,
+                    quantity: parseFloat(document.getElementById(\`itemQty_\${i}\`).value),
+                    unit: document.getElementById(\`itemUnit_\${i}\`).value,
+                    unitPrice: parseFloat(document.getElementById(\`itemPrice_\${i}\`).value),
+                    amount: parseFloat(document.getElementById(\`itemAmount_\${i}\`).value)
+                });
+                i++;
+            }
+            
+            data.estimate = {
+                items: items,
+                notes: document.getElementById('estimateNotes').value
+            };
+            return data;
+        }
+        
+        // お客様ご提案データを保存
+        function saveCustomerProposalData() {
+            const data = {...reportData};
+            data.customerProposal = {
+                greeting: document.getElementById('greeting').value,
+                content: document.getElementById('proposalContent').value,
+                benefits: document.getElementById('benefits').value,
+                closing: document.getElementById('closing').value
+            };
+            return data;
+        }
+    </script>
+</body>
+</html>
+    `);
+  } catch (error) {
+    console.error('帳票編集ページエラー:', error);
     return c.html('<h1>エラーが発生しました</h1>');
   }
 });
@@ -2193,7 +2619,8 @@ function renderSpecCalculation(data: any): string {
 }
 
 function renderProposalDraft(data: any): string {
-  const { customer, airConditioners } = data;
+  const { customer, airConditioners, proposalDraft } = data;
+  const pd = proposalDraft || {};
   
   return `
     <div class="space-y-8">
@@ -2204,8 +2631,7 @@ function renderProposalDraft(data: any): string {
       
       <div class="mb-8">
         <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">ご提案の概要</h2>
-        <p class="mb-4">この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。</p>
-        <p class="mb-4">現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、電力消費の大幅な削減が期待できます。</p>
+        <p class="mb-4 whitespace-pre-wrap">${pd.overview || 'この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。\\n現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、電力消費の大幅な削減が期待できます。'}</p>
       </div>
       
       <div class="mb-8">
@@ -2219,19 +2645,33 @@ function renderProposalDraft(data: any): string {
       
       <div class="mb-8">
         <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">期待される効果</h2>
-        <ul class="list-disc pl-6">
-          <li>電力消費量の削減</li>
-          <li>CO2排出量の削減</li>
-          <li>電気料金の削減</li>
-          <li>環境負荷の低減</li>
-        </ul>
+        <div class="whitespace-pre-wrap">${pd.effects || '- 電力消費量の削減\\n- CO2排出量の削減\\n- 電気料金の削減\\n- 環境負荷の低減'}</div>
       </div>
+      
+      ${pd.notes ? `
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-gray-100 p-2">備考</h2>
+        <p class="whitespace-pre-wrap">${pd.notes}</p>
+      </div>
+      ` : ''}
     </div>
   `;
 }
 
 function renderEstimate(data: any): string {
-  const { customer, airConditioners } = data;
+  const { customer, airConditioners, estimate } = data;
+  const est = estimate || {};
+  const items = est.items || airConditioners.map((ac: any, i: number) => ({
+    name: `${ac.air_condition_location} エアコン更新工事`,
+    quantity: 1,
+    unit: '式',
+    unitPrice: 0,
+    amount: 0
+  }));
+  
+  const subtotal = items.reduce((sum: number, item: any) => sum + item.amount, 0);
+  const tax = subtotal * 0.1;
+  const total = subtotal + tax;
   
   return `
     <div class="space-y-8">
@@ -2268,27 +2708,27 @@ function renderEstimate(data: any): string {
             </tr>
           </thead>
           <tbody>
-            ${airConditioners.map((ac: any, index: number) => `
+            ${items.map((item: any, index: number) => `
               <tr>
                 <td class="border border-gray-300 p-2 text-center">${index + 1}</td>
-                <td class="border border-gray-300 p-2">${ac.air_condition_location} エアコン更新工事</td>
-                <td class="border border-gray-300 p-2 text-center">1</td>
-                <td class="border border-gray-300 p-2 text-center">式</td>
-                <td class="border border-gray-300 p-2 text-right">¥XXX,XXX</td>
-                <td class="border border-gray-300 p-2 text-right">¥XXX,XXX</td>
+                <td class="border border-gray-300 p-2">${item.name}</td>
+                <td class="border border-gray-300 p-2 text-center">${item.quantity}</td>
+                <td class="border border-gray-300 p-2 text-center">${item.unit}</td>
+                <td class="border border-gray-300 p-2 text-right">¥${item.unitPrice.toLocaleString()}</td>
+                <td class="border border-gray-300 p-2 text-right">¥${item.amount.toLocaleString()}</td>
               </tr>
             `).join('')}
             <tr>
               <td colspan="5" class="border border-gray-300 p-2 text-right font-bold">小計</td>
-              <td class="border border-gray-300 p-2 text-right font-bold">¥XXX,XXX</td>
+              <td class="border border-gray-300 p-2 text-right font-bold">¥${subtotal.toLocaleString()}</td>
             </tr>
             <tr>
               <td colspan="5" class="border border-gray-300 p-2 text-right">消費税(10%)</td>
-              <td class="border border-gray-300 p-2 text-right">¥XX,XXX</td>
+              <td class="border border-gray-300 p-2 text-right">¥${tax.toLocaleString()}</td>
             </tr>
             <tr>
               <td colspan="5" class="border border-gray-300 p-2 text-right font-bold bg-gray-50">合計金額</td>
-              <td class="border border-gray-300 p-2 text-right font-bold text-lg bg-gray-50">¥XXX,XXX</td>
+              <td class="border border-gray-300 p-2 text-right font-bold text-lg bg-gray-50">¥${total.toLocaleString()}</td>
             </tr>
           </tbody>
         </table>
@@ -2296,18 +2736,15 @@ function renderEstimate(data: any): string {
       
       <div class="mb-8">
         <h3 class="font-bold mb-2">備考</h3>
-        <ul class="list-disc pl-6 text-sm">
-          <li>上記金額は税込価格です</li>
-          <li>見積有効期限: 発行日より30日間</li>
-          <li>支払条件: 工事完了後、請求書発行月末締め翌月末払い</li>
-        </ul>
+        <div class="whitespace-pre-wrap text-sm">${est.notes || '- 上記金額は税込価格です\\n- 見積有効期限: 発行日より30日間\\n- 支払条件: 工事完了後、請求書発行月末締め翌月末払い'}</div>
       </div>
     </div>
   `;
 }
 
 function renderCustomerProposal(data: any): string {
-  const { customer, airConditioners } = data;
+  const { customer, airConditioners, customerProposal } = data;
+  const cp = customerProposal || {};
   
   return `
     <div class="space-y-8">
@@ -2318,19 +2755,13 @@ function renderCustomerProposal(data: any): string {
       
       <div class="mb-8">
         <p class="font-bold text-lg">${customer.name || ''} 御中</p>
-        <p class="mt-4">平素は格別のお引き立てを賜り、厚く御礼申し上げます。</p>
-        <p class="mt-2">この度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。</p>
+        <p class="mt-4 whitespace-pre-wrap">${cp.greeting || '平素は格別のお引き立てを賜り、厚く御礼申し上げます。\\nこの度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。'}</p>
       </div>
       
       <div class="mb-8">
         <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">ご提案内容</h2>
-        <p class="mb-4">現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、以下のメリットが期待できます。</p>
-        <ul class="list-disc pl-6">
-          <li class="mb-2"><strong>電力消費量の削減:</strong> 最新機種は従来機種に比べて30-50%の省エネ性能を実現</li>
-          <li class="mb-2"><strong>電気料金の削減:</strong> 年間で大幅なコスト削減が可能</li>
-          <li class="mb-2"><strong>CO2排出量の削減:</strong> 環境負荷の低減に貢献</li>
-          <li class="mb-2"><strong>快適性の向上:</strong> 最新の空調制御技術により、より快適な室内環境を実現</li>
-        </ul>
+        <p class="mb-4 whitespace-pre-wrap">${cp.content || '現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、以下のメリットが期待できます。'}</p>
+        <div class="whitespace-pre-wrap">${cp.benefits || '- 電力消費量の削減: 最新機種は従来機種に比べて30-50%の省エネ性能を実現\\n- 電気料金の削減: 年間で大幅なコスト削減が可能\\n- CO2排出量の削減: 環境負荷の低減に貢献\\n- 快適性の向上: 最新の空調制御技術により、より快適な室内環境を実現'}</div>
       </div>
       
       <div class="mb-8">
@@ -2368,8 +2799,7 @@ function renderCustomerProposal(data: any): string {
       </div>
       
       <div class="mb-8 text-center">
-        <p>ご不明な点がございましたら、お気軽にお問い合わせください。</p>
-        <p class="mt-4 font-bold">何卒よろしくお願い申し上げます。</p>
+        <p class="whitespace-pre-wrap">${cp.closing || 'ご不明な点がございましたら、お気軽にお問い合わせください。\\n何卒よろしくお願い申し上げます。'}</p>
       </div>
     </div>
   `;
