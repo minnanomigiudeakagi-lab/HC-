@@ -1526,7 +1526,7 @@ function generateCurrentAnalysisData(customer, airConditioners) {
         startMonth, // 開始年月を追加
         months,
         powerUnitPrice,
-        contractPower: customer.contract_power || 1200.0,
+        contractPower: parseFloat(customer.contract_power) || 0,
         monthlyBasicCharge: customer.monthly_basic_charge || 0,
         // 月別使用電力量（4つの料金区分）
         rate1: { unitPrice: 0.00, monthlyUsage: months.map(() => 0) },

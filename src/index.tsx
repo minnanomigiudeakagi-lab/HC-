@@ -2196,8 +2196,9 @@ app.get('/report/:id/edit', async (c) => {
                                 <input type="number" step="0.01" id="powerUnitPrice" value="\${ca.powerUnitPrice || 30.0}" class="w-full px-4 py-2 border rounded-lg">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-2">契約電力（kW）</label>
-                                <input type="number" step="0.1" id="contractPower" value="\${ca.contractPower || 1200.0}" class="w-full px-4 py-2 border rounded-lg">
+                                <label class="block text-sm font-medium mb-2">契約電力（kW）（顧客管理から取得）</label>
+                                <input type="number" step="0.1" id="contractPower" value="\${ca.contractPower || 0}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                                <p class="text-xs text-gray-500 mt-1">※顧客管理の契約電力と同じ値です</p>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium mb-2">月額基本料金（円）</label>
