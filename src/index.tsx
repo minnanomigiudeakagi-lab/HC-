@@ -2088,6 +2088,59 @@ app.get('/report/:id/edit', async (c) => {
             renderEditForm();
         });
         
+        // 空調仕様試算用のグローバル関数
+        window.addEquipment = function() {
+            const list = document.getElementById('equipment-list');
+            const index = list.children.length;
+            const html = \`
+                <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${index}">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold">機器 \${index + 1}</h4>
+                        <button type="button" onclick="removeEquipment(\${index})" class="text-red-600 hover:text-red-800">
+                            <i class="fas fa-trash"></i> 削除
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3">
+                        <div><label class="block text-xs mb-1">空調場所</label><input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm"></div>
+                        <div><label class="block text-xs mb-1">メーカー</label><input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm"></div>
+                        <div><label class="block text-xs mb-1">室外機型番</label><input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm"></div>
+                        <div><label class="block text-xs mb-1">冷房定格電力 [kw]</label><input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                        <div><label class="block text-xs mb-1">暖房定格電力 [kw]</label><input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                        <div><label class="block text-xs mb-1">台数</label><input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="1"></div>
+                        <div><label class="block text-xs mb-1">圧縮機稼働率 [%]</label><input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="35%"></div>
+                        <div><label class="block text-xs mb-1">冷媒種類</label><input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="R410A"></div>
+                        <div><label class="block text-xs mb-1">冷媒封入量 [kg]</label><input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                        <div><label class="block text-xs mb-1">冷媒追加量 [kg]</label><input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
+                        <div><label class="block text-xs mb-1">冷房 時間/日</label><input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
+                        <div><label class="block text-xs mb-1">冷房 日/月</label><input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
+                        <div><label class="block text-xs mb-1">冷房 月/年</label><input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="5"></div>
+                        <div><label class="block text-xs mb-1">冷房電力量 [kwh]</label><input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
+                        <div><label class="block text-xs mb-1">暖房 時間/日</label><input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
+                        <div><label class="block text-xs mb-1">暖房 日/月</label><input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
+                        <div><label class="block text-xs mb-1">暖房 月/年</label><input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="4"></div>
+                        <div><label class="block text-xs mb-1">暖房電力量 [kwh]</label><input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
+                        <div><label class="block text-xs mb-1">年間合計 [kwh]</label><input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" readonly></div>
+                    </div>
+                </div>
+            \`;
+            list.insertAdjacentHTML('beforeend', html);
+        };
+        
+        window.removeEquipment = function(index) {
+            const list = document.getElementById('equipment-list');
+            const items = Array.from(list.children);
+            if (items.length > 1) {
+                items[index].remove();
+                // Re-index
+                Array.from(list.children).forEach((item, i) => {
+                    item.dataset.index = i;
+                    item.querySelector('h4').textContent = \`機器 \${i + 1}\`;
+                });
+            } else {
+                alert('最低1つの機器が必要です');
+            }
+        };
+        
         // 編集フォームを描画
         function renderEditForm() {
             const container = document.getElementById('edit-form');
@@ -2430,60 +2483,6 @@ app.get('/report/:id/edit', async (c) => {
                         </div>
                     </div>
                 </div>
-                
-                <script>
-                    function addEquipment() {
-                        const list = document.getElementById('equipment-list');
-                        const index = list.children.length;
-                        const html = \`
-                            <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${index}">
-                                <div class="flex justify-between items-center mb-4">
-                                    <h4 class="font-bold">機器 \${index + 1}</h4>
-                                    <button type="button" onclick="removeEquipment(\${index})" class="text-red-600 hover:text-red-800">
-                                        <i class="fas fa-trash"></i> 削除
-                                    </button>
-                                </div>
-                                <div class="grid grid-cols-4 gap-3">
-                                    <div><label class="block text-xs mb-1">空調場所</label><input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm"></div>
-                                    <div><label class="block text-xs mb-1">メーカー</label><input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm"></div>
-                                    <div><label class="block text-xs mb-1">室外機型番</label><input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm"></div>
-                                    <div><label class="block text-xs mb-1">冷房定格電力 [kw]</label><input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
-                                    <div><label class="block text-xs mb-1">暖房定格電力 [kw]</label><input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="0"></div>
-                                    <div><label class="block text-xs mb-1">台数</label><input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="1"></div>
-                                    <div><label class="block text-xs mb-1">圧縮機稼働率 [%]</label><input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="35%"></div>
-                                    <div><label class="block text-xs mb-1">冷媒種類</label><input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="R410A"></div>
-                                    <div><label class="block text-xs mb-1">冷媒封入量 [kg]</label><input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
-                                    <div><label class="block text-xs mb-1">冷媒追加量 [kg]</label><input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="0"></div>
-                                    <div><label class="block text-xs mb-1">冷房 時間/日</label><input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
-                                    <div><label class="block text-xs mb-1">冷房 日/月</label><input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
-                                    <div><label class="block text-xs mb-1">冷房 月/年</label><input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="5"></div>
-                                    <div><label class="block text-xs mb-1">冷房電力量 [kwh]</label><input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
-                                    <div><label class="block text-xs mb-1">暖房 時間/日</label><input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="16"></div>
-                                    <div><label class="block text-xs mb-1">暖房 日/月</label><input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="26"></div>
-                                    <div><label class="block text-xs mb-1">暖房 月/年</label><input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="4"></div>
-                                    <div><label class="block text-xs mb-1">暖房電力量 [kwh]</label><input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly></div>
-                                    <div><label class="block text-xs mb-1">年間合計 [kwh]</label><input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" readonly></div>
-                                </div>
-                            </div>
-                        \`;
-                        list.insertAdjacentHTML('beforeend', html);
-                    }
-                    
-                    function removeEquipment(index) {
-                        const list = document.getElementById('equipment-list');
-                        const items = Array.from(list.children);
-                        if (items.length > 1) {
-                            items[index].remove();
-                            // Re-index
-                            Array.from(list.children).forEach((item, i) => {
-                                item.dataset.index = i;
-                                item.querySelector('h4').textContent = \`機器 \${i + 1}\`;
-                            });
-                        } else {
-                            alert('最低1つの機器が必要です');
-                        }
-                    }
-                </script>
             \`;
         }
         
