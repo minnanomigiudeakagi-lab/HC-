@@ -123,9 +123,9 @@ app.post('/api/customers', async (c) => {
     const result = await c.env.DB.prepare(`
       INSERT INTO customers (
         name, facility_name, contact_person, phone, email, address,
-        power_company, power_contract_type, monthly_basic_charge,
+        power_company, power_contract_type, contract_power, monthly_basic_charge,
         power_unit_price, demand_charge, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.name || data.customer_name,
       data.facility_name || null,
@@ -135,6 +135,7 @@ app.post('/api/customers', async (c) => {
       data.address || null,
       data.power_company || null,
       data.power_contract_type || data.contract_type || null,
+      data.contract_power || null,
       data.monthly_basic_charge || data.basic_rate || 0,
       data.power_unit_price || data.power_rate || 30,
       data.demand_charge || 0,
@@ -159,7 +160,7 @@ app.put('/api/customers/:id', async (c) => {
         name = ?, facility_name = ?, contact_person = ?,
         phone = ?, email = ?, address = ?,
         power_company = ?, power_contract_type = ?,
-        monthly_basic_charge = ?, power_unit_price = ?,
+        contract_power = ?, monthly_basic_charge = ?, power_unit_price = ?,
         demand_charge = ?, notes = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
@@ -172,6 +173,7 @@ app.put('/api/customers/:id', async (c) => {
       data.address || null,
       data.power_company || null,
       data.power_contract_type || data.contract_type || null,
+      data.contract_power || null,
       data.monthly_basic_charge || data.basic_rate || 0,
       data.power_unit_price || data.power_rate || 30,
       data.demand_charge || 0,
