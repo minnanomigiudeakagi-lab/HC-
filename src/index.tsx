@@ -2501,13 +2501,14 @@ app.get('/report/:id/edit', async (c) => {
                         </div>
                         
                         <h4 class="text-md font-bold mb-3">③CO2削減金額</h4>
+                        <p class="text-sm text-gray-600 mb-3">計算式: 削減電力量 × CO2削減量の係数/単価</p>
                         <div class="grid grid-cols-3 gap-4 mb-6">
                             <div>
                                 <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
                                 <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-2">単価 [円]（現状分析試算のCO2係数）</label>
+                                <label class="block text-sm font-medium mb-2">係数 [円]（現状分析試算のCO2削減量の係数/単価）</label>
                                 <input type="text" id="co2UnitPrice" value="\${reductionSim.co2UnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                             </div>
                             <div>
@@ -2517,13 +2518,14 @@ app.get('/report/:id/edit', async (c) => {
                         </div>
                         
                         <h4 class="text-md font-bold mb-3">④省エネ削減金額</h4>
+                        <p class="text-sm text-gray-600 mb-3">計算式: 削減電力量 × 省エネ削減の係数/単価</p>
                         <div class="grid grid-cols-3 gap-4 mb-6">
                             <div>
                                 <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
                                 <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-2">単価 [円]（現状分析試算の省エネ単価）</label>
+                                <label class="block text-sm font-medium mb-2">係数 [円]（現状分析試算の省エネ削減の係数/単価）</label>
                                 <input type="text" id="energySavingUnitPrice" value="\${reductionSim.energySavingUnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
                             </div>
                             <div>

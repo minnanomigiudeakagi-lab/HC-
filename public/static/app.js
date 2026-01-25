@@ -1418,6 +1418,35 @@ async function createReport(reportType) {
 
         const airConditionersWithMeasurements = await Promise.all(measurementPromises);
 
+        // 空調仕様試算の場合は最新の現状分析試算を取得
+        let latestCurrentAnalysis = null;
+        if (reportType === 'spec_calculation') {
+            try {
+                const reportsResponse = await axios.get(`/api/reports?customer_id=${currentCustomerId}`);
+                const reports = reportsResponse.data;
+                
+                // 現状分析試算を抽出して日付順にソート
+                const currentAnalysisReports = reports
+                    .filter(r => r.report_type === 'current_analysis')
+                    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                
+                if (currentAnalysisReports.length > 0) {
+                    // 最新の現状分析試算のデータを取得
+                    const latestReport = currentAnalysisReports[0];
+                    const reportDetailResponse = await axios.get(`/api/reports/${latestReport.id}`);
+                    const reportDetail = reportDetailResponse.data;
+                    const reportData = typeof reportDetail.report_data === 'string' 
+                        ? JSON.parse(reportDetail.report_data) 
+                        : reportDetail.report_data;
+                    
+                    latestCurrentAnalysis = reportData.currentAnalysis;
+                    console.log('最新の現状分析試算を取得:', latestCurrentAnalysis);
+                }
+            } catch (error) {
+                console.error('現状分析試算の取得に失敗:', error);
+            }
+        }
+
         // 帳票データを作成
         const reportData = {
             customer,
@@ -1425,8 +1454,12 @@ async function createReport(reportType) {
             generatedAt: new Date().toISOString(),
             // 現状分析試算用のデフォルトデータ
             currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
-            // 空調仕様試算用のデフォルトデータ（現状分析試算のデータを参照）
-            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(customer, airConditionersWithMeasurements, generateCurrentAnalysisData(customer, airConditionersWithMeasurements)) : null
+            // 空調仕様試算用のデフォルトデータ（最新の現状分析試算のデータを参照）
+            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(
+                customer, 
+                airConditionersWithMeasurements, 
+                latestCurrentAnalysis || generateCurrentAnalysisData(customer, airConditionersWithMeasurements)
+            ) : null
         };
 
         // 帳票を保存
