@@ -2439,7 +2439,9 @@ app.get('/report/:id/edit', async (c) => {
                     
                     <div>
                         <h3 class="text-lg font-bold mb-4">削減シミュレーション</h3>
-                        <div class="grid grid-cols-3 gap-4">
+                        
+                        <h4 class="text-md font-bold mb-3">①省電力機（インバータ）</h4>
+                        <div class="grid grid-cols-3 gap-4 mb-6">
                             <div>
                                 <label class="block text-sm font-medium mb-2">削減方法</label>
                                 <input type="text" id="reductionMethod" value="\${reductionSim.reductionMethod}" class="w-full px-4 py-2 border rounded-lg">
@@ -2477,8 +2479,69 @@ app.get('/report/:id/edit', async (c) => {
                                 <input type="text" id="secondYearOnwardAmount" value="\${reductionSim.secondYearOnwardAmount}" class="w-full px-4 py-2 border rounded-lg">
                             </div>
                             <div>
-                                <label class="block text-sm font-medium mb-2">単価 [円]</label>
-                                <input type="text" id="unitPrice" value="\${reductionSim.unitPrice}" class="w-full px-4 py-2 border rounded-lg">
+                                <label class="block text-sm font-medium mb-2">単価 [円]（顧客管理の月額基本料金）</label>
+                                <input type="text" id="unitPrice" value="\${reductionSim.unitPrice}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                        </div>
+                        
+                        <h4 class="text-md font-bold mb-3">②使用電力量削減</h4>
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
+                                <input type="text" id="reducedUsage" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単価 [円]（顧客管理の電力平均単価）</label>
+                                <input type="text" id="powerUnitPrice" value="\${reductionSim.powerUnitPrice || '30.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
+                                <input type="text" id="powerReductionAmount2" value="\${reductionSim.powerReductionAmount2 || '3,242,663 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                        </div>
+                        
+                        <h4 class="text-md font-bold mb-3">③CO2削減金額</h4>
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
+                                <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単価 [円]（現状分析試算のCO2係数）</label>
+                                <input type="text" id="co2UnitPrice" value="\${reductionSim.co2UnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
+                                <input type="text" id="co2ReductionAmount2" value="\${reductionSim.co2ReductionAmount2 || '0 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                        </div>
+                        
+                        <h4 class="text-md font-bold mb-3">④省エネ削減金額</h4>
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
+                                <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">単価 [円]（現状分析試算の省エネ単価）</label>
+                                <input type="text" id="energySavingUnitPrice" value="\${reductionSim.energySavingUnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
+                                <input type="text" id="energySavingReductionAmount2" value="\${reductionSim.energySavingReductionAmount2 || '0 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-bold mb-2">合計（1年目）</label>
+                                    <input type="text" id="totalReduction1" value="\${reductionSim.totalReduction1 || '3,242,663 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100 font-bold" readonly>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-2">合計（2年目以降）</label>
+                                    <input type="text" id="totalReduction2" value="\${reductionSim.totalReduction2 || '4,457,620 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100 font-bold" readonly>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2813,7 +2876,23 @@ app.get('/report/:id/edit', async (c) => {
                 secondYearOnwardMonths: document.getElementById('secondYearOnwardMonths').value,
                 secondYearOnwardReduction: document.getElementById('secondYearOnwardReduction').value,
                 secondYearOnwardAmount: document.getElementById('secondYearOnwardAmount').value,
-                unitPrice: document.getElementById('unitPrice').value
+                unitPrice: document.getElementById('unitPrice').value,
+                // 使用電力量削減
+                reducedUsage: document.getElementById('reducedUsage').value,
+                powerUnitPrice: document.getElementById('powerUnitPrice').value,
+                powerReductionAmount1: document.getElementById('powerReductionAmount2').value,
+                powerReductionAmount2: document.getElementById('powerReductionAmount2').value,
+                // CO2削減
+                co2UnitPrice: document.getElementById('co2UnitPrice').value,
+                co2ReductionAmount1: document.getElementById('co2ReductionAmount2').value,
+                co2ReductionAmount2: document.getElementById('co2ReductionAmount2').value,
+                // 省エネ削減
+                energySavingUnitPrice: document.getElementById('energySavingUnitPrice').value,
+                energySavingReductionAmount1: document.getElementById('energySavingReductionAmount2').value,
+                energySavingReductionAmount2: document.getElementById('energySavingReductionAmount2').value,
+                // 合計
+                totalReduction1: document.getElementById('totalReduction1').value,
+                totalReduction2: document.getElementById('totalReduction2').value
             };
             
             return data;
@@ -3155,34 +3234,35 @@ function renderSpecCalculation(data: any): string {
                 <td class="border border-gray-300 p-2">②使用電力量削減</td>
                 <td class="border border-gray-300 p-2"></td>
                 <td class="border border-gray-300 p-2 text-right">${spec.annualUsage || '360,296kwh'}</td>
-                <td class="border border-gray-300 p-2" colspan="2" rowspan="2">①</td>
-                <td class="border border-gray-300 p-2 text-right">30 %</td>
-                <td class="border border-gray-300 p-2 text-right font-bold" rowspan="2">108,089 kwh</td>
-                <td class="border border-gray-300 p-2 text-right" rowspan="2">30.00 円</td>
-                <td class="border border-gray-300 p-2 text-right" rowspan="2">3,242,663 円</td>
-                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50" rowspan="2">3,242,663 円</td>
+                <td class="border border-gray-300 p-2" colspan="2" rowspan="3">①</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.reductionRate || '30 %'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold" rowspan="3">${reduction.reducedUsage || '108,089 kwh'}</td>
+                <td class="border border-gray-300 p-2 text-right" rowspan="3">${reduction.powerUnitPrice || '30.00 円'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.powerReductionAmount1 || '3,242,663 円'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">${reduction.powerReductionAmount2 || '3,242,663 円'}</td>
               </tr>
               <tr>
                 <td class="border border-gray-300 p-2">③CO2削減金額</td>
                 <td class="border border-gray-300 p-2"></td>
                 <td class="border border-gray-300 p-2"></td>
                 <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.co2UnitPrice || '0.00 円'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.co2ReductionAmount1 || '0 円'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">${reduction.co2ReductionAmount2 || '0 円'}</td>
               </tr>
               <tr>
                 <td class="border border-gray-300 p-2">④省エネ削減金額</td>
                 <td class="border border-gray-300 p-2"></td>
                 <td class="border border-gray-300 p-2"></td>
-                <td class="border border-gray-300 p-2" colspan="2"></td>
-                <td class="border border-gray-300 p-2 text-right">108,089 kwh</td>
-                <td class="border border-gray-300 p-2 text-right font-bold">108,089 kwh</td>
-                <td class="border border-gray-300 p-2 text-right">0.00 円</td>
-                <td class="border border-gray-300 p-2 text-right">0 円</td>
-                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">0 円</td>
+                <td class="border border-gray-300 p-2"></td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.energySavingUnitPrice || '0.00 円'}</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.energySavingReductionAmount1 || '0 円'}</td>
+                <td class="border border-gray-300 p-2 text-right font-bold bg-yellow-50">${reduction.energySavingReductionAmount2 || '0 円'}</td>
               </tr>
               <tr class="bg-blue-50 font-bold">
                 <td class="border border-gray-300 p-2" colspan="8">合計</td>
-                <td class="border border-gray-300 p-2 text-right">3,242,663 円</td>
-                <td class="border border-gray-300 p-2 text-right bg-yellow-100">4,457,620 円</td>
+                <td class="border border-gray-300 p-2 text-right">${reduction.totalReduction1 || '3,242,663 円'}</td>
+                <td class="border border-gray-300 p-2 text-right bg-yellow-100">${reduction.totalReduction2 || '4,457,620 円'}</td>
               </tr>
             </tbody>
           </table>

@@ -1425,8 +1425,8 @@ async function createReport(reportType) {
             generatedAt: new Date().toISOString(),
             // 現状分析試算用のデフォルトデータ
             currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
-            // 空調仕様試算用のデフォルトデータ
-            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(customer, airConditionersWithMeasurements) : null
+            // 空調仕様試算用のデフォルトデータ（現状分析試算のデータを参照）
+            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(customer, airConditionersWithMeasurements, generateCurrentAnalysisData(customer, airConditionersWithMeasurements)) : null
         };
 
         // 帳票を保存
@@ -1522,7 +1522,7 @@ function generateCurrentAnalysisData(customer, airConditioners) {
 }
 
 // 空調仕様試算のデフォルトデータを生成
-function generateSpecCalculationData(customer, airConditioners) {
+function generateSpecCalculationData(customer, airConditioners, currentAnalysisData) {
     const equipments = airConditioners.map((ac, index) => {
         const coolingCapacity = parseFloat(ac.rated_power_cooling) || 30.40;
         const heatingCapacity = parseFloat(ac.rated_power_heating) || 28.00;
@@ -1587,6 +1587,30 @@ function generateSpecCalculationData(customer, airConditioners) {
         totalUsage += parseInt(eq.totalUsage.replace(/,/g, '')) || 0;
     });
     
+    // 顧客管理と現状分析試算から単価を取得
+    // ①省電力機（インバータ）の単価 = 月額基本料金
+    const basicRate = parseFloat(customer.monthly_basic_charge) || 0;
+    // ②使用電力量削減の単価 = 電力平均単価
+    const powerRate = parseFloat(customer.power_unit_price) || 30.00;
+    // ③CO2削減金額の単価 = 現状分析試算のCO2係数
+    const co2Factor = currentAnalysisData ? (currentAnalysisData.co2Factor || 0.00) : 0.00;
+    // ④省エネ削減金額の単価 = 現状分析試算の省エネ単価
+    const energySavingPrice = currentAnalysisData ? (currentAnalysisData.energySavingPrice || 0.00) : 0.00;
+    
+    // 削減量の計算（30%削減を想定）
+    const reductionRate = 0.30;
+    const reducedUsage = Math.round(totalUsage * reductionRate);
+    
+    // 各項目の削減金額を計算
+    // ①省電力機の削減金額 = 対象電力 × 削減率 × 基本料金単価
+    const basicRateReduction = Math.round(totalCapacityCooling * reductionRate * basicRate);
+    // ②使用電力量削減の金額 = 削減電力量 × 電力単価
+    const powerRateReduction = Math.round(reducedUsage * powerRate);
+    // ③CO2削減金額 = 削減電力量 × CO2係数
+    const co2Reduction = Math.round(reducedUsage * co2Factor);
+    // ④省エネ削減金額 = 削減電力量 × 省エネ単価
+    const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
+    
     return {
         annualUsage: totalUsage.toLocaleString() + ' kwh',
         equipments,
@@ -1603,14 +1627,30 @@ function generateSpecCalculationData(customer, airConditioners) {
         reductionSimulation: {
             reductionMethod: '①省電力機（インバータ）',
             targetCapacity: totalCapacityCooling.toFixed(0) + 'kw',
-            reductionRate: '30 %',
+            reductionRate: (reductionRate * 100) + ' %',
             firstYearMonths: '0 ヶ月',
             firstYearReduction: '0 kw',
             firstYearAmount: '0 円',
             secondYearOnwardMonths: '12 ヶ月',
-            secondYearOnwardReduction: Math.round(totalUsage * 0.3 / 1000).toLocaleString() + ' kw',
-            secondYearOnwardAmount: Math.round(totalUsage * 0.3 * 30).toLocaleString() + ' 円',
-            unitPrice: '1,200.00 円'
+            secondYearOnwardReduction: Math.round(totalCapacityCooling * reductionRate).toLocaleString() + ' kw',
+            secondYearOnwardAmount: basicRateReduction.toLocaleString() + ' 円',
+            unitPrice: basicRate.toFixed(2) + ' 円',
+            // 使用電力量削減
+            powerUnitPrice: powerRate.toFixed(2) + ' 円',
+            powerReductionAmount1: powerRateReduction.toLocaleString() + ' 円',
+            powerReductionAmount2: powerRateReduction.toLocaleString() + ' 円',
+            reducedUsage: reducedUsage.toLocaleString() + ' kwh',
+            // CO2削減
+            co2UnitPrice: co2Factor.toFixed(2) + ' 円',
+            co2ReductionAmount1: co2Reduction.toLocaleString() + ' 円',
+            co2ReductionAmount2: co2Reduction.toLocaleString() + ' 円',
+            // 省エネ削減
+            energySavingUnitPrice: energySavingPrice.toFixed(2) + ' 円',
+            energySavingReductionAmount1: energySavingReduction.toLocaleString() + ' 円',
+            energySavingReductionAmount2: energySavingReduction.toLocaleString() + ' 円',
+            // 合計
+            totalReduction1: (powerRateReduction + co2Reduction + energySavingReduction).toLocaleString() + ' 円',
+            totalReduction2: (basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction).toLocaleString() + ' 円'
         }
     };
 }
