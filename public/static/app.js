@@ -1418,9 +1418,9 @@ async function createReport(reportType) {
 
         const airConditionersWithMeasurements = await Promise.all(measurementPromises);
 
-        // 空調仕様試算または顧客提案の場合は最新の現状分析試算を取得
+        // 空調仕様試算、提案原案、または顧客提案の場合は最新の現状分析試算を取得
         let latestCurrentAnalysis = null;
-        if (reportType === 'spec_calculation' || reportType === 'customer_proposal') {
+        if (reportType === 'spec_calculation' || reportType === 'proposal_draft' || reportType === 'customer_proposal') {
             try {
                 const reportsResponse = await axios.get(`/api/reports?customer_id=${currentCustomerId}`);
                 const reports = reportsResponse.data;
@@ -1447,9 +1447,9 @@ async function createReport(reportType) {
             }
         }
 
-        // 空調仕様試算データを生成（空調仕様試算または顧客提案の場合）
+        // 空調仕様試算データを生成（空調仕様試算、提案原案、または顧客提案の場合）
         let specCalculationData = null;
-        if (reportType === 'spec_calculation' || reportType === 'customer_proposal') {
+        if (reportType === 'spec_calculation' || reportType === 'proposal_draft' || reportType === 'customer_proposal') {
             specCalculationData = generateSpecCalculationData(
                 customer, 
                 airConditionersWithMeasurements, 
@@ -1465,7 +1465,7 @@ async function createReport(reportType) {
             // 現状分析試算用のデフォルトデータ
             currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
             // 空調仕様試算用のデフォルトデータ（最新の現状分析試算のデータを参照）
-            specCalculation: reportType === 'spec_calculation' ? specCalculationData : null,
+            specCalculation: (reportType === 'spec_calculation' || reportType === 'proposal_draft') ? specCalculationData : null,
             // 顧客提案用のデフォルトデータ（空調仕様試算のデータを活用）
             customerProposal: reportType === 'customer_proposal' ? generateCustomerProposalData(
                 customer,

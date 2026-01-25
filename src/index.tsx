@@ -2560,22 +2560,46 @@ app.get('/report/:id/edit', async (c) => {
         // 提案原案の編集フォーム
         function renderProposalDraftEditForm() {
             const proposal = reportData.proposalDraft || {};
+            const spec = reportData.specCalculation || {};
+            const reduction = spec.reductionSimulation || {};
+            
+            // デフォルト投資金額
+            const defaultInvestment = proposal.investmentCost || 10487024;
             
             return \`
                 <div class="space-y-6">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">提案の概要</label>
-                        <textarea id="proposalOverview" rows="4" class="w-full px-4 py-2 border rounded-lg">\${proposal.overview || 'この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。'}</textarea>
+                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                        <p class="text-sm text-gray-700">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            削減効果は空調仕様試算のデータから自動生成されます。投資回収期間は導入金額から自動計算されます。
+                        </p>
                     </div>
                     
                     <div>
-                        <label class="block text-sm font-medium mb-2">期待される効果</label>
-                        <textarea id="expectedEffects" rows="6" class="w-full px-4 py-2 border rounded-lg">\${proposal.effects || '- 電力消費量の削減\\n- CO2排出量の削減\\n- 電気料金の削減\\n- 環境負荷の低減'}</textarea>
+                        <label class="block text-sm font-medium mb-2">導入施工費（円）</label>
+                        <input type="number" id="investmentCost" value="\${defaultInvestment}" class="w-full px-4 py-2 border rounded-lg" min="0" step="1">
+                        <p class="text-xs text-gray-500 mt-1">※この金額で投資回収期間が自動計算されます</p>
                     </div>
+                    
+                    \${reduction.totalReduction1 ? \`
+                    <div class="bg-gray-50 p-4 rounded-lg border">
+                        <h3 class="font-bold mb-3 text-sm">削減効果（参照のみ）</h3>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <label class="block text-xs text-gray-600">1年目削減金額</label>
+                                <input type="text" value="\${reduction.totalReduction1}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600">2年目以降削減金額</label>
+                                <input type="text" value="\${reduction.totalReduction2}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
+                            </div>
+                        </div>
+                    </div>
+                    \` : ''}
                     
                     <div>
                         <label class="block text-sm font-medium mb-2">備考</label>
-                        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg">\${proposal.notes || ''}</textarea>
+                        <textarea id="proposalNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${proposal.notes || ''}</textarea>
                     </div>
                 </div>
             \`;
@@ -2977,9 +3001,11 @@ app.get('/report/:id/edit', async (c) => {
         // 提案原案データを保存
         function saveProposalDraftData() {
             const data = {...reportData};
+            // 既存のproposalDraftを保持して投資金額のみ更新
+            const currentDraft = data.proposalDraft || {};
             data.proposalDraft = {
-                overview: document.getElementById('proposalOverview').value,
-                effects: document.getElementById('expectedEffects').value,
+                ...currentDraft,
+                investmentCost: parseInt(document.getElementById('investmentCost').value) || 10487024,
                 notes: document.getElementById('proposalNotes').value
             };
             return data;
@@ -3352,41 +3378,191 @@ function renderSpecCalculation(data: any): string {
 }
 
 function renderProposalDraft(data: any): string {
-  const { customer, airConditioners, proposalDraft } = data;
+  const { customer, airConditioners, proposalDraft, specCalculation } = data;
   const pd = proposalDraft || {};
+  const spec = specCalculation || {};
+  const reduction = spec.reductionSimulation || {};
+  
+  // 削減金額の計算（空調仕様試算のデータから）
+  const contractPowerReduction = reduction.secondYearOnwardReduction || '84 kw';
+  const annualUsageReduction = reduction.reducedUsage || '108,089 kwh';
+  
+  // 金額の抽出（文字列から数値に変換）
+  const parseAmount = (str: string) => {
+    if (!str) return 0;
+    return parseInt(str.replace(/[^0-9]/g, '')) || 0;
+  };
+  
+  const year1Total = parseAmount(reduction.totalReduction1 || '0');
+  const year2Total = parseAmount(reduction.totalReduction2 || '0');
+  
+  // CO2削減量の計算 (使用電力量 × 0.617 kg-CO2/kWh)
+  const co2Factor = 0.617;
+  const usageReduction = parseAmount(annualUsageReduction);
+  const co2Reduction = Math.round(usageReduction * co2Factor).toLocaleString();
+  
+  // 導入金額（proposalDraftから取得、なければデフォルト）
+  const investmentCost = pd.investmentCost || 10487024;
+  
+  // 投資回収期間の計算
+  const paybackPeriod = year2Total > 0 ? (investmentCost / year2Total).toFixed(2) : '0.00';
+  
+  // 5年間のシミュレーション
+  const yearlyData = [
+    {
+      year: '1年目',
+      reduction: year1Total.toLocaleString(),
+      investment: investmentCost.toLocaleString(),
+      benefit: (year1Total - investmentCost).toLocaleString(),
+      cumulative: (year1Total - investmentCost).toLocaleString()
+    },
+    {
+      year: '2年目',
+      reduction: year2Total.toLocaleString(),
+      investment: '0',
+      benefit: year2Total.toLocaleString(),
+      cumulative: (year1Total - investmentCost + year2Total).toLocaleString()
+    },
+    {
+      year: '3年目',
+      reduction: year2Total.toLocaleString(),
+      investment: '0',
+      benefit: year2Total.toLocaleString(),
+      cumulative: (year1Total - investmentCost + year2Total * 2).toLocaleString()
+    },
+    {
+      year: '4年目',
+      reduction: year2Total.toLocaleString(),
+      investment: '0',
+      benefit: year2Total.toLocaleString(),
+      cumulative: (year1Total - investmentCost + year2Total * 3).toLocaleString()
+    },
+    {
+      year: '5年目',
+      reduction: year2Total.toLocaleString(),
+      investment: '0',
+      benefit: year2Total.toLocaleString(),
+      cumulative: (year1Total - investmentCost + year2Total * 4).toLocaleString()
+    }
+  ];
   
   return `
-    <div class="space-y-8">
-      <div class="text-center border-b-2 border-gray-300 pb-4 mb-6">
-        <h1 class="text-3xl font-bold mb-2">レトロフィット提案原案</h1>
-        <p class="text-gray-600">作成日: ${new Date().toLocaleDateString('ja-JP')}</p>
+    <div class="space-y-6 text-sm">
+      <div class="text-center border-b-4 border-blue-500 pb-4 mb-6">
+        <h1 class="text-3xl font-bold mb-2 text-blue-700">ノンフロン 削減(節電)試算・導入提案書</h1>
+      </div>
+      
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold mb-2">${customer.name || 'スーパー●●店'} 御中</h2>
+        <p class="text-gray-600">（対象施設）${customer.facility_name || ''}</p>
       </div>
       
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-blue-100 p-2">ご提案の概要</h2>
-        <p class="mb-4 whitespace-pre-wrap">${pd.overview || 'この度は、貴施設の空調設備のレトロフィット（改修）についてご提案させていただきます。\\n現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、電力消費の大幅な削減が期待できます。'}</p>
+        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2 border-l-4 border-yellow-500">■期待削減効果</h2>
+        <table class="w-full border-collapse border-2 border-gray-400">
+          <thead>
+            <tr class="bg-blue-100">
+              <th class="border-2 border-gray-400 p-3 text-left font-bold">削減年</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">契約電力</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">削減電力</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">使用電力</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">削減CO2</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">削減金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="bg-white">
+              <td class="border-2 border-gray-400 p-3 font-bold">１年目</td>
+              <td class="border-2 border-gray-400 p-3 text-center">0 kw</td>
+              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${annualUsageReduction}</td>
+              <td class="border-2 border-gray-400 p-3 text-center">${co2Reduction} kg</td>
+              <td class="border-2 border-gray-400 p-3 text-right font-bold text-lg text-red-600">${year1Total.toLocaleString()} 円</td>
+            </tr>
+            <tr class="bg-yellow-50">
+              <td class="border-2 border-gray-400 p-3 font-bold">２年目以降</td>
+              <td class="border-2 border-gray-400 p-3 text-center">${contractPowerReduction}</td>
+              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${annualUsageReduction}</td>
+              <td class="border-2 border-gray-400 p-3 text-center">${co2Reduction} kg</td>
+              <td class="border-2 border-gray-400 p-3 text-right font-bold text-lg text-red-600">${year2Total.toLocaleString()} 円</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="mt-2 text-xs text-gray-600 space-y-1">
+          <p>※２年目以降は、最大需要電力（デマンド）の削減効果が100%見込め、削減額が増えます。</p>
+          <p>※CO2排出量：使用電力1kw当たり${co2Factor} kg-CO2/kWhにて換算</p>
+        </div>
       </div>
       
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">対象機器</h2>
-        <ul class="list-disc pl-6">
-          ${airConditioners.map((ac: any) => `
-            <li>${ac.air_condition_location || ''} - ${ac.manufacturer || ''} ${ac.outdoor_model || ''}</li>
-          `).join('')}
-        </ul>
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2 border-l-4 border-green-500">■導入プラン</h2>
+        <div class="mb-3 p-3 bg-blue-50 border-2 border-blue-300 rounded">
+          <p class="text-lg"><span class="font-bold">投資回収期間：</span><span class="text-2xl font-bold text-red-600">${paybackPeriod} 年</span></p>
+        </div>
+        
+        <table class="w-full border-collapse border-2 border-gray-400">
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="border-2 border-gray-400 p-3 text-left font-bold">項目</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">1年目</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">2年目</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">3年目</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">4年目</th>
+              <th class="border-2 border-gray-400 p-3 text-center font-bold">5年目</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="bg-white">
+              <td class="border-2 border-gray-400 p-3 font-bold">削 減 金 額</td>
+              ${yearlyData.map(y => `<td class="border-2 border-gray-400 p-3 text-right">${y.reduction}円</td>`).join('')}
+            </tr>
+            <tr class="bg-white">
+              <td class="border-2 border-gray-400 p-3 font-bold">導 入 施 工 費<br><span class="text-xs font-normal">（一括お支払い）</span></td>
+              ${yearlyData.map(y => `<td class="border-2 border-gray-400 p-3 text-right">${y.investment}円</td>`).join('')}
+            </tr>
+            <tr class="bg-blue-50">
+              <td class="border-2 border-gray-400 p-3 font-bold">年間メリット</td>
+              ${yearlyData.map((y, i) => {
+                const val = parseFloat(y.benefit.replace(/,/g, ''));
+                const isNegative = val < 0;
+                return `<td class="border-2 border-gray-400 p-3 text-right font-bold ${isNegative ? 'text-red-600' : 'text-green-600'}">${isNegative ? '▲' : ''}${Math.abs(val).toLocaleString()}円</td>`;
+              }).join('')}
+            </tr>
+            <tr class="bg-yellow-50">
+              <td class="border-2 border-gray-400 p-3 font-bold">メリット累計</td>
+              ${yearlyData.map((y, i) => {
+                const val = parseFloat(y.cumulative.replace(/,/g, ''));
+                const isNegative = val < 0;
+                return `<td class="border-2 border-gray-400 p-3 text-right font-bold ${isNegative ? 'text-red-600' : 'text-green-600'}">${isNegative ? '▲' : ''}${Math.abs(val).toLocaleString()}円</td>`;
+              }).join('')}
+            </tr>
+          </tbody>
+        </table>
       </div>
       
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-yellow-100 p-2">期待される効果</h2>
-        <div class="whitespace-pre-wrap">${pd.effects || '- 電力消費量の削減\\n- CO2排出量の削減\\n- 電気料金の削減\\n- 環境負荷の低減'}</div>
+        <h2 class="text-xl font-bold mb-4 bg-orange-100 p-2 border-l-4 border-orange-500">■導入金額・投資回収</h2>
+        <div class="grid grid-cols-2 gap-6">
+          <div class="p-4 bg-gray-50 border-2 border-gray-300 rounded">
+            <p class="text-gray-600 mb-1">導入金額</p>
+            <p class="text-3xl font-bold text-blue-700">${investmentCost.toLocaleString()} 円</p>
+          </div>
+          <div class="p-4 bg-blue-50 border-2 border-blue-400 rounded">
+            <p class="text-gray-600 mb-1">投資回収</p>
+            <p class="text-3xl font-bold text-red-600">${paybackPeriod} 年</p>
+          </div>
+        </div>
       </div>
       
       ${pd.notes ? `
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-gray-100 p-2">備考</h2>
+        <h2 class="text-xl font-bold mb-4 bg-gray-100 p-2 border-l-4 border-gray-500">■備考</h2>
         <p class="whitespace-pre-wrap">${pd.notes}</p>
       </div>
       ` : ''}
+      
+      <div class="text-right text-xs text-gray-500 mt-8 pt-4 border-t">
+        <p>© HC Japan Co.,Ltd. ${new Date().getFullYear()}-</p>
+      </div>
     </div>
   `;
 }
