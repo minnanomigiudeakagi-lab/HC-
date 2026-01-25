@@ -155,6 +155,8 @@ app.put('/api/customers/:id', async (c) => {
     const id = c.req.param('id');
     const data = await c.req.json();
     
+    console.log('顧客更新データ:', data);
+    
     await c.env.DB.prepare(`
       UPDATE customers SET
         name = ?, facility_name = ?, contact_person = ?,
@@ -183,7 +185,8 @@ app.put('/api/customers/:id', async (c) => {
 
     return c.json({ success: true });
   } catch (error) {
-    return c.json({ error: '顧客更新エラー' }, 500);
+    console.error('顧客更新エラー:', error);
+    return c.json({ error: '顧客更新エラー', details: error.message }, 500);
   }
 });
 
