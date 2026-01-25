@@ -1418,9 +1418,9 @@ async function createReport(reportType) {
 
         const airConditionersWithMeasurements = await Promise.all(measurementPromises);
 
-        // 空調仕様試算の場合は最新の現状分析試算を取得
+        // 空調仕様試算または顧客提案の場合は最新の現状分析試算を取得
         let latestCurrentAnalysis = null;
-        if (reportType === 'spec_calculation') {
+        if (reportType === 'spec_calculation' || reportType === 'customer_proposal') {
             try {
                 const reportsResponse = await axios.get(`/api/reports?customer_id=${currentCustomerId}`);
                 const reports = reportsResponse.data;
@@ -1447,6 +1447,16 @@ async function createReport(reportType) {
             }
         }
 
+        // 空調仕様試算データを生成（空調仕様試算または顧客提案の場合）
+        let specCalculationData = null;
+        if (reportType === 'spec_calculation' || reportType === 'customer_proposal') {
+            specCalculationData = generateSpecCalculationData(
+                customer, 
+                airConditionersWithMeasurements, 
+                latestCurrentAnalysis || generateCurrentAnalysisData(customer, airConditionersWithMeasurements)
+            );
+        }
+
         // 帳票データを作成
         const reportData = {
             customer,
@@ -1455,10 +1465,12 @@ async function createReport(reportType) {
             // 現状分析試算用のデフォルトデータ
             currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
             // 空調仕様試算用のデフォルトデータ（最新の現状分析試算のデータを参照）
-            specCalculation: reportType === 'spec_calculation' ? generateSpecCalculationData(
-                customer, 
-                airConditionersWithMeasurements, 
-                latestCurrentAnalysis || generateCurrentAnalysisData(customer, airConditionersWithMeasurements)
+            specCalculation: reportType === 'spec_calculation' ? specCalculationData : null,
+            // 顧客提案用のデフォルトデータ（空調仕様試算のデータを活用）
+            customerProposal: reportType === 'customer_proposal' ? generateCustomerProposalData(
+                customer,
+                airConditionersWithMeasurements,
+                specCalculationData
             ) : null
         };
 
@@ -1684,6 +1696,60 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
             // 合計
             totalReduction1: (powerRateReduction + co2Reduction + energySavingReduction).toLocaleString() + ' 円',
             totalReduction2: (basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction).toLocaleString() + ' 円'
+        }
+    };
+}
+
+// お客様ご提案のデータ生成（空調仕様試算のデータを活用）
+function generateCustomerProposalData(customer, airConditioners, specCalculation) {
+    // 空調仕様試算のデータがあればそれを使用、なければデフォルト
+    const spec = specCalculation || generateSpecCalculationData(customer, airConditioners);
+    
+    // 削減シミュレーションデータを取得
+    const reduction = spec.reductionSimulation;
+    
+    return {
+        greeting: '平素は格別のお引き立てを賜り、厚く御礼申し上げます。\nこの度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。',
+        content: '現在ご使用中のエアコンを最新の省エネ型エアコンに更新することで、以下のメリットが期待できます。',
+        benefits: `- 電力消費量の削減: 年間 ${reduction.reducedUsage} の削減見込み\n- 電気料金の削減: 1年目 ${reduction.totalReduction1}、2年目以降 ${reduction.totalReduction2}/年 の削減効果\n- CO2排出量の削減: 環境負荷の低減に貢献\n- 快適性の向上: 最新の空調制御技術により、より快適な室内環境を実現`,
+        closing: 'ご不明な点がございましたら、お気軽にお問い合わせください。\n何卒よろしくお願い申し上げます。',
+        // 削減効果の詳細データ
+        reductionDetails: {
+            // 年間空調使用電力量
+            annualUsage: spec.annualUsage,
+            // 削減電力量
+            reducedUsage: reduction.reducedUsage,
+            reductionRate: reduction.reductionRate,
+            // 削減金額の内訳
+            powerReduction: {
+                amount1: reduction.powerReductionAmount1,
+                amount2: reduction.powerReductionAmount2,
+                unitPrice: reduction.powerUnitPrice
+            },
+            co2Reduction: {
+                amount1: reduction.co2ReductionAmount1,
+                amount2: reduction.co2ReductionAmount2,
+                unitPrice: reduction.co2UnitPrice
+            },
+            energySavingReduction: {
+                amount1: reduction.energySavingReductionAmount1,
+                amount2: reduction.energySavingReductionAmount2,
+                unitPrice: reduction.energySavingUnitPrice
+            },
+            basicRateReduction: {
+                amount: reduction.secondYearOnwardAmount,
+                unitPrice: reduction.unitPrice
+            },
+            // 合計
+            total1: reduction.totalReduction1,
+            total2: reduction.totalReduction2
+        },
+        // 対象機器の集計情報
+        equipmentSummary: {
+            totalUnits: spec.totals.totalUnits,
+            totalCapacityCooling: spec.totals.totalCapacityCooling,
+            totalCapacityHeating: spec.totals.totalCapacityHeating,
+            totalUsage: spec.totals.totalUsage
         }
     };
 }

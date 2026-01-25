@@ -2645,9 +2645,75 @@ app.get('/report/:id/edit', async (c) => {
         // お客様ご提案の編集フォーム
         function renderCustomerProposalEditForm() {
             const proposal = reportData.customerProposal || {};
+            const rd = proposal.reductionDetails || {};
+            
+            let reductionHtml = '';
+            if (rd.annualUsage) {
+                reductionHtml = \`
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h3 class="font-bold mb-3">削減効果の試算（参照のみ）</h3>
+                        <div class="grid grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <label class="block text-xs text-gray-600">年間空調使用電力量</label>
+                                <input type="text" value="\${rd.annualUsage}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-600">削減見込み電力量 (\${rd.reductionRate || ''})</label>
+                                <input type="text" value="\${rd.reducedUsage || ''}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
+                            </div>
+                        </div>
+                        
+                        <div class="border-t pt-3">
+                            <h4 class="text-sm font-semibold mb-2">削減金額の内訳</h4>
+                            <div class="grid grid-cols-3 gap-2 text-xs">
+                                <div class="font-semibold">項目</div>
+                                <div class="font-semibold text-right">1年目</div>
+                                <div class="font-semibold text-right">2年目以降</div>
+                                
+                                \${rd.basicRateReduction ? \`
+                                    <div>①省電力機</div>
+                                    <div class="text-right">-</div>
+                                    <div class="text-right">\${rd.basicRateReduction.amount}</div>
+                                \` : ''}
+                                
+                                \${rd.powerReduction ? \`
+                                    <div>②使用電力量削減</div>
+                                    <div class="text-right">\${rd.powerReduction.amount1}</div>
+                                    <div class="text-right">\${rd.powerReduction.amount2}</div>
+                                \` : ''}
+                                
+                                \${rd.co2Reduction ? \`
+                                    <div>③CO2削減</div>
+                                    <div class="text-right">\${rd.co2Reduction.amount1}</div>
+                                    <div class="text-right">\${rd.co2Reduction.amount2}</div>
+                                \` : ''}
+                                
+                                \${rd.energySavingReduction ? \`
+                                    <div>④省エネ削減</div>
+                                    <div class="text-right">\${rd.energySavingReduction.amount1}</div>
+                                    <div class="text-right">\${rd.energySavingReduction.amount2}</div>
+                                \` : ''}
+                                
+                                \${rd.total1 ? \`
+                                    <div class="font-bold">合計</div>
+                                    <div class="text-right font-bold text-red-600">\${rd.total1}</div>
+                                    <div class="text-right font-bold text-red-600">\${rd.total2}</div>
+                                \` : ''}
+                            </div>
+                        </div>
+                    </div>
+                \`;
+            }
             
             return \`
                 <div class="space-y-6">
+                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                        <p class="text-sm text-gray-700">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            削減効果の試算は空調仕様試算のデータから自動生成されます。金額を変更する場合は、空調仕様試算を更新してください。
+                        </p>
+                    </div>
+                    
                     <div>
                         <label class="block text-sm font-medium mb-2">挨拶文</label>
                         <textarea id="greeting" rows="3" class="w-full px-4 py-2 border rounded-lg">\${proposal.greeting || '平素は格別のお引き立てを賜り、厚く御礼申し上げます。\\nこの度、貴施設の空調設備について、省エネ化・CO2削減のご提案をさせていただきます。'}</textarea>
@@ -2662,6 +2728,8 @@ app.get('/report/:id/edit', async (c) => {
                         <label class="block text-sm font-medium mb-2">メリット</label>
                         <textarea id="benefits" rows="6" class="w-full px-4 py-2 border rounded-lg">\${proposal.benefits || '- 電力消費量の削減: 最新機種は従来機種に比べて30-50%の省エネ性能を実現\\n- 電気料金の削減: 年間で大幅なコスト削減が可能\\n- CO2排出量の削減: 環境負荷の低減に貢献\\n- 快適性の向上: 最新の空調制御技術により、より快適な室内環境を実現'}</textarea>
                     </div>
+                    
+                    \${reductionHtml}
                     
                     <div>
                         <label class="block text-sm font-medium mb-2">結びの言葉</label>
@@ -2944,7 +3012,10 @@ app.get('/report/:id/edit', async (c) => {
         // お客様ご提案データを保存
         function saveCustomerProposalData() {
             const data = {...reportData};
+            // テキストフィールドのみ更新、削減効果データは保持
+            const currentProposal = data.customerProposal || {};
             data.customerProposal = {
+                ...currentProposal, // 既存のreductionDetailsとequipmentSummaryを保持
                 greeting: document.getElementById('greeting').value,
                 content: document.getElementById('proposalContent').value,
                 benefits: document.getElementById('benefits').value,
@@ -3407,6 +3478,8 @@ function renderEstimate(data: any): string {
 function renderCustomerProposal(data: any): string {
   const { customer, airConditioners, customerProposal } = data;
   const cp = customerProposal || {};
+  const rd = cp.reductionDetails || {};
+  const es = cp.equipmentSummary || {};
   
   return `
     <div class="space-y-8">
@@ -3426,8 +3499,81 @@ function renderCustomerProposal(data: any): string {
         <div class="whitespace-pre-wrap">${cp.benefits || '- 電力消費量の削減: 最新機種は従来機種に比べて30-50%の省エネ性能を実現\\n- 電気料金の削減: 年間で大幅なコスト削減が可能\\n- CO2排出量の削減: 環境負荷の低減に貢献\\n- 快適性の向上: 最新の空調制御技術により、より快適な室内環境を実現'}</div>
       </div>
       
+      ${rd.annualUsage ? `
       <div class="mb-8">
-        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">対象設備</h2>
+        <h2 class="text-xl font-bold mb-4 bg-green-100 p-2">削減効果の試算</h2>
+        <div class="bg-gray-50 p-4 rounded-lg mb-4">
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <p class="text-sm text-gray-600">現在の年間空調使用電力量</p>
+              <p class="text-2xl font-bold text-blue-600">${rd.annualUsage}</p>
+            </div>
+            <div>
+              <p class="text-sm text-gray-600">削減見込み電力量 (${rd.reductionRate})</p>
+              <p class="text-2xl font-bold text-green-600">${rd.reducedUsage}</p>
+            </div>
+          </div>
+        </div>
+        
+        <h3 class="text-lg font-bold mb-3">削減金額の内訳</h3>
+        <table class="w-full border-collapse border border-gray-300 mb-4">
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="border border-gray-300 p-2 text-left">項目</th>
+              <th class="border border-gray-300 p-2 text-right">1年目</th>
+              <th class="border border-gray-300 p-2 text-right">2年目以降（年間）</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rd.basicRateReduction ? `
+            <tr>
+              <td class="border border-gray-300 p-2">①省電力機（インバータ）</td>
+              <td class="border border-gray-300 p-2 text-right">-</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.basicRateReduction.amount}</td>
+            </tr>
+            ` : ''}
+            ${rd.powerReduction ? `
+            <tr>
+              <td class="border border-gray-300 p-2">②使用電力量削減</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.powerReduction.amount1}</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.powerReduction.amount2}</td>
+            </tr>
+            ` : ''}
+            ${rd.co2Reduction ? `
+            <tr>
+              <td class="border border-gray-300 p-2">③CO2削減金額</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.co2Reduction.amount1}</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.co2Reduction.amount2}</td>
+            </tr>
+            ` : ''}
+            ${rd.energySavingReduction ? `
+            <tr>
+              <td class="border border-gray-300 p-2">④省エネ削減金額</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.energySavingReduction.amount1}</td>
+              <td class="border border-gray-300 p-2 text-right font-semibold">${rd.energySavingReduction.amount2}</td>
+            </tr>
+            ` : ''}
+            ${rd.total1 ? `
+            <tr class="bg-yellow-50 font-bold">
+              <td class="border border-gray-300 p-2">合計削減金額</td>
+              <td class="border border-gray-300 p-2 text-right text-lg text-red-600">${rd.total1}</td>
+              <td class="border border-gray-300 p-2 text-right text-lg text-red-600">${rd.total2}</td>
+            </tr>
+            ` : ''}
+          </tbody>
+        </table>
+        
+        <p class="text-sm text-gray-600 mt-2">※上記金額は試算であり、実際の削減額は使用状況により変動します。</p>
+      </div>
+      ` : ''}
+      
+      <div class="mb-8">
+        <h2 class="text-xl font-bold mb-4 bg-orange-100 p-2">対象設備</h2>
+        ${es.totalUnits ? `
+        <div class="bg-gray-50 p-3 rounded mb-3">
+          <p class="text-sm"><span class="font-semibold">対象台数:</span> ${es.totalUnits}台 / <span class="font-semibold">合計能力:</span> 冷房 ${es.totalCapacityCooling} kW、暖房 ${es.totalCapacityHeating} kW / <span class="font-semibold">年間使用電力量:</span> ${es.totalUsage} kWh</p>
+        </div>
+        ` : ''}
         <table class="w-full border-collapse border border-gray-300">
           <thead>
             <tr class="bg-gray-50">
