@@ -828,27 +828,20 @@ app.get('/api/statistics', async (c) => {
 
     // 完了プロジェクト数
     const completedProjects = await c.env.DB.prepare(
-      'SELECT COUNT(*) as count FROM projects WHERE project_status = ?'
+      'SELECT COUNT(*) as count FROM projects WHERE status = ?'
     ).bind('completed').first();
 
     // 総CO2削減量
     const totalCO2 = await c.env.DB.prepare(
-      'SELECT SUM(actual_co2_reduction) as total FROM projects WHERE project_status = ?'
-    ).bind('completed').first();
-
-    // 総電力削減量
-    const totalPower = await c.env.DB.prepare(
-      'SELECT SUM(actual_power_reduction) as total FROM projects WHERE project_status = ?'
+      'SELECT SUM(actual_co2_reduction) as total FROM projects WHERE status = ?'
     ).bind('completed').first();
 
     // メーカー別統計
     const { results: manufacturerStats } = await c.env.DB.prepare(`
       SELECT 
         ac.manufacturer,
-        COUNT(*) as count,
-        AVG(m.power_reduction_rate) as avg_reduction_rate
+        COUNT(DISTINCT ac.id) as count
       FROM air_conditioners ac
-      LEFT JOIN measurements m ON ac.id = m.air_conditioner_id AND m.work_status = 'completed'
       GROUP BY ac.manufacturer
       ORDER BY count DESC
     `).all();
@@ -859,10 +852,11 @@ app.get('/api/statistics', async (c) => {
       totalProjects: (totalProjects as any)?.count || 0,
       completedProjects: (completedProjects as any)?.count || 0,
       totalCO2Reduction: (totalCO2 as any)?.total || 0,
-      totalPowerReduction: (totalPower as any)?.total || 0,
+      totalPowerReduction: 0, // 電力削減量はprojectsテーブルにカラムが無いため0
       manufacturerStats: manufacturerStats || []
     });
   } catch (error) {
+    console.error('統計データ取得エラー:', error);
     return c.json({ error: '統計データ取得エラー' }, 500);
   }
 });
@@ -874,15 +868,12 @@ app.get('/api/statistics/manufacturers', async (c) => {
       SELECT 
         ac.manufacturer,
         COUNT(DISTINCT ac.id) as total_units,
-        COUNT(DISTINCT m.id) as measured_units,
-        AVG(m.power_reduction_rate) as avg_reduction_rate,
-        MAX(m.power_reduction_rate) as max_reduction_rate,
-        MIN(m.power_reduction_rate) as min_reduction_rate
+        COUNT(DISTINCT m.id) as measured_units
       FROM air_conditioners ac
-      LEFT JOIN measurements m ON ac.id = m.air_conditioner_id AND m.work_status = 'completed'
-      WHERE m.id IS NOT NULL
+      LEFT JOIN measurements m ON ac.id = m.air_conditioner_id AND m.status = 'completed'
+      WHERE ac.manufacturer IS NOT NULL
       GROUP BY ac.manufacturer
-      ORDER BY avg_reduction_rate DESC
+      ORDER BY total_units DESC
     `).all();
     
     return c.json({ manufacturers: results });
