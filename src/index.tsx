@@ -3094,6 +3094,62 @@ app.get('/report/:id/edit', async (c) => {
                         </div>
                     </div>
                 </div>
+                
+                <script>
+                    function calculatePowerReduction() {
+                        const targetCapacityStr = document.getElementById('targetCapacity').value;
+                        const reductionRateStr = document.getElementById('reductionRate').value;
+                        const firstYearMonthsStr = document.getElementById('firstYearMonths').value;
+                        const secondYearMonthsStr = document.getElementById('secondYearOnwardMonths').value;
+                        const unitPriceStr = document.getElementById('unitPrice').value;
+                        
+                        const targetCapacity = parseFloat(targetCapacityStr.replace(/[^0-9.]/g, '')) || 0;
+                        const reductionRate = parseFloat(reductionRateStr.replace(/[^0-9.]/g, '')) / 100 || 0;
+                        const firstYearMonths = parseFloat(firstYearMonthsStr.replace(/[^0-9.]/g, '')) || 0;
+                        const secondYearMonths = parseFloat(secondYearMonthsStr.replace(/[^0-9.]/g, '')) || 0;
+                        const unitPrice = parseFloat(unitPriceStr.replace(/[^0-9.]/g, '')) || 0;
+                        
+                        const firstYearReduction = Math.round(targetCapacity * (firstYearMonths / 12) * reductionRate);
+                        const secondYearReduction = Math.round(targetCapacity * (secondYearMonths / 12) * reductionRate);
+                        
+                        const firstYearAmount = Math.round(firstYearReduction * unitPrice);
+                        const secondYearAmount = Math.round(secondYearReduction * unitPrice);
+                        
+                        document.getElementById('firstYearReduction').value = firstYearReduction.toLocaleString() + ' kw';
+                        document.getElementById('secondYearOnwardReduction').value = secondYearReduction.toLocaleString() + ' kw';
+                        document.getElementById('firstYearAmount').value = firstYearAmount.toLocaleString() + ' 円';
+                        document.getElementById('secondYearOnwardAmount').value = secondYearAmount.toLocaleString() + ' 円';
+                        
+                        updateTotalReduction();
+                    }
+                    
+                    function updateTotalReduction() {
+                        const firstYearAmountStr = document.getElementById('firstYearAmount').value;
+                        const secondYearAmountStr = document.getElementById('secondYearOnwardAmount').value;
+                        const powerReductionAmount2Str = document.getElementById('powerReductionAmount2').value;
+                        const co2ReductionAmount2Str = document.getElementById('co2ReductionAmount2').value;
+                        const energySavingAmount2Str = document.getElementById('energySavingReductionAmount2').value;
+                        
+                        const firstYearAmount = parseInt(firstYearAmountStr.replace(/[^0-9]/g, '')) || 0;
+                        const secondYearAmount = parseInt(secondYearAmountStr.replace(/[^0-9]/g, '')) || 0;
+                        const powerAmount2 = parseInt(powerReductionAmount2Str.replace(/[^0-9]/g, '')) || 0;
+                        const co2Amount2 = parseInt(co2ReductionAmount2Str.replace(/[^0-9]/g, '')) || 0;
+                        const energyAmount2 = parseInt(energySavingAmount2Str.replace(/[^0-9]/g, '')) || 0;
+                        
+                        const total1 = firstYearAmount + powerAmount2 + co2Amount2 + energyAmount2;
+                        const total2 = secondYearAmount + powerAmount2 + co2Amount2 + energyAmount2;
+                        
+                        document.getElementById('totalReduction1').value = total1.toLocaleString() + ' 円';
+                        document.getElementById('totalReduction2').value = total2.toLocaleString() + ' 円';
+                    }
+                    
+                    setTimeout(() => {
+                        ['targetCapacity', 'reductionRate', 'firstYearMonths', 'secondYearOnwardMonths'].forEach(fieldId => {
+                            const element = document.getElementById(fieldId);
+                            if (element) element.addEventListener('input', calculatePowerReduction);
+                        });
+                    }, 100);
+                </script>
             \`;
         }
         
