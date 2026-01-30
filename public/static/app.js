@@ -1446,6 +1446,35 @@ async function createReport(reportType) {
                 console.error('現状分析試算の取得に失敗:', error);
             }
         }
+        
+        // 提案原案の場合は最新の見積書を取得
+        let latestEstimate = null;
+        if (reportType === 'proposal_draft') {
+            try {
+                const reportsResponse = await axios.get(`/api/reports?customer_id=${currentCustomerId}`);
+                const reports = reportsResponse.data;
+                
+                // 見積書を抽出して日付順にソート
+                const estimateReports = reports
+                    .filter(r => r.report_type === 'estimate')
+                    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                
+                if (estimateReports.length > 0) {
+                    // 最新の見積書のデータを取得
+                    const latestReport = estimateReports[0];
+                    const reportDetailResponse = await axios.get(`/api/reports/${latestReport.id}`);
+                    const reportDetail = reportDetailResponse.data;
+                    const reportData = typeof reportDetail.report_data === 'string' 
+                        ? JSON.parse(reportDetail.report_data) 
+                        : reportDetail.report_data;
+                    
+                    latestEstimate = reportData.estimate;
+                    console.log('最新の見積書を取得:', latestEstimate);
+                }
+            } catch (error) {
+                console.error('見積書の取得に失敗:', error);
+            }
+        }
 
         // 空調仕様試算データを生成（空調仕様試算、提案原案、または顧客提案の場合）
         let specCalculationData = null;
@@ -1466,6 +1495,8 @@ async function createReport(reportType) {
             currentAnalysis: reportType === 'current_analysis' ? generateCurrentAnalysisData(customer, airConditionersWithMeasurements) : null,
             // 空調仕様試算用のデフォルトデータ（最新の現状分析試算のデータを参照）
             specCalculation: (reportType === 'spec_calculation' || reportType === 'proposal_draft') ? specCalculationData : null,
+            // 見積書データ（提案原案の場合に最新の見積書を含める）
+            estimate: reportType === 'proposal_draft' ? latestEstimate : null,
             // 顧客提案用のデフォルトデータ（空調仕様試算のデータを活用）
             customerProposal: reportType === 'customer_proposal' ? generateCustomerProposalData(
                 customer,

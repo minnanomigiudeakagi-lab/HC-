@@ -1972,6 +1972,65 @@ app.get('/report/:id', async (c) => {
     
     const reportData = JSON.parse(report.report_data);
     
+    // 提案原案の場合、最新の見積書と空調仕様試算を動的に取得
+    if (report.report_type === 'proposal_draft') {
+      const customerId = reportData.customer.id;
+      
+      // 最新の見積書を取得
+      const latestEstimate = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'estimate').first();
+      
+      if (latestEstimate) {
+        const estimateData = JSON.parse(latestEstimate.report_data);
+        reportData.estimate = estimateData.estimate;
+        console.log('見積書データを取得しました:', estimateData.estimate);
+      } else {
+        console.log('見積書データが見つかりません');
+      }
+      
+      // 最新の空調仕様試算を取得（見積書が取得できない場合は既存データを使用）
+      const latestSpecCalc = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'spec_calculation').first();
+      
+      if (latestSpecCalc) {
+        const specCalcData = JSON.parse(latestSpecCalc.report_data);
+        reportData.specCalculation = specCalcData.specCalculation;
+        console.log('空調仕様試算データを取得しました');
+      } else if (!reportData.specCalculation) {
+        // 空調仕様試算がない場合は、保存されているデータを使用
+        console.log('空調仕様試算データが見つかりません。既存データを使用します。');
+      }
+    }
+    
+    // 顧客提案の場合、最新の空調仕様試算を動的に取得
+    if (report.report_type === 'customer_proposal') {
+      const customerId = reportData.customer.id;
+      
+      // 最新の空調仕様試算を取得
+      const latestSpecCalc = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'spec_calculation').first();
+      
+      if (latestSpecCalc) {
+        const specCalcData = JSON.parse(latestSpecCalc.report_data);
+        // 顧客提案の削減効果データを更新
+        if (reportData.customerProposal && specCalcData.specCalculation) {
+          // 削減効果データを再生成
+          const spec = specCalcData.specCalculation;
+          const reduction = spec.reductionSimulation || {};
+          
+          reportData.customerProposal.reductionDetails = {
+            annualUsage: spec.annualUsage || '',
+            reductionRate: reduction.reductionRate || '',
+            reducedUsage: reduction.reducedUsage || '',
+            // ... 他のフィールドも更新
+          };
+        }
+      }
+    }
+    
     // 帳票タイプに応じてテンプレートを選択
     let content = '';
     switch (report.report_type) {
@@ -2002,6 +2061,7 @@ app.get('/report/:id', async (c) => {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${report.report_name} - ${reportData.customer.name}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
     <style>
         @media print {
             body { margin: 0; }
@@ -2800,16 +2860,16 @@ app.get('/report/:id/edit', async (c) => {
             
             // デフォルトの見積項目（PDFに基づく）
             const defaultItems = [
-                { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '', unit: '1式', unitPrice: 180000, amount: 180000 },
-                { name: '既存フロンガス回収費', quantity: '319.48kg', unit: '', unitPrice: 1800, amount: 575064 },
-                { name: '回収フロンガス破壊費', quantity: '319.48kg', unit: '', unitPrice: 2000, amount: 638960 },
-                { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, amount: 180000 },
-                { name: '回収ボンベ運搬費', quantity: '', unit: '１式', unitPrice: 200000, amount: 200000 },
-                { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, amount: 48000 },
-                { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0 kg', unit: '', unitPrice: 40000, amount: 4800000 },
-                { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, amount: 600000 },
-                { name: '配管内洗浄（窒素ブロー)', quantity: '15台', unit: '', unitPrice: 0, amount: 445000 },
-                { name: '現場管理費　　一式\\n交通費、諸経費　　一式', quantity: '', unit: '1式', unitPrice: 0, amount: 300000 }
+                { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '1', unit: '式', unitPrice: 180000, taxRate: 10 },
+                { name: '既存フロンガス回収費', quantity: '319.48', unit: 'kg', unitPrice: 1800, taxRate: 10 },
+                { name: '回収フロンガス破壊費', quantity: '319.48', unit: 'kg', unitPrice: 2000, taxRate: 10 },
+                { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, taxRate: 10 },
+                { name: '回収ボンベ運搬費', quantity: '1', unit: '式', unitPrice: 200000, taxRate: 10 },
+                { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, taxRate: 10 },
+                { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0', unit: 'kg', unitPrice: 40000, taxRate: 10 },
+                { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, taxRate: 10 },
+                { name: '配管内洗浄（窒素ブロー)', quantity: '15', unit: '台', unitPrice: 29667, taxRate: 10 },
+                { name: '現場管理費　　一式\\n交通費、諸経費　　一式', quantity: '1', unit: '式', unitPrice: 300000, taxRate: 10 }
             ];
             
             const items = estimate.items || defaultItems;
@@ -3802,15 +3862,24 @@ function renderProposalDraft(data: any): string {
   const year2Total = parseAmount(reduction.totalReduction2 || '0');
   
   // 導入金額を見積書から取得
-  // 見積書の税抜合計を計算
+  // 見積書の税抜合計を計算（個数×単価の合計）
   let estimateSubtotalExclTax = 0;
   if (est.items && est.items.length > 0) {
     est.items.forEach((item: any) => {
       const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
-      const price = item.unitPrice || 0;
+      const price = parseFloat(item.unitPrice) || 0;
+      // 税抜金額 = 個数 × 単価
       estimateSubtotalExclTax += qty * price;
     });
   }
+  
+  // その他セクションの金額も加算（税抜）
+  if (est.otherItemQty && est.otherItemPrice) {
+    const otherQty = parseFloat(String(est.otherItemQty).match(/([0-9]+\.?[0-9]*)/)?.[1] || '0');
+    const otherPrice = parseFloat(est.otherItemPrice) || 0;
+    estimateSubtotalExclTax += otherQty * otherPrice;
+  }
+  
   estimateSubtotalExclTax = Math.round(estimateSubtotalExclTax);
   
   // 導入金額: 見積書があればその金額、なければproposalDraftから、どちらもなければデフォルト
@@ -3995,16 +4064,16 @@ function renderEstimate(data: any): string {
   
   // デフォルトの見積項目（PDFに基づく）
   const defaultItems = [
-    { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '', unit: '1式', unitPrice: 180000, amount: 180000 },
-    { name: '既存フロンガス回収費', quantity: '319.48kg', unit: '', unitPrice: 1800, amount: 575064 },
-    { name: '回収フロンガス破壊費', quantity: '319.48kg', unit: '', unitPrice: 2000, amount: 638960 },
-    { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, amount: 180000 },
-    { name: '回収ボンベ運搬費', quantity: '', unit: '１式', unitPrice: 200000, amount: 200000 },
-    { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, amount: 48000 },
-    { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0 kg', unit: '', unitPrice: 40000, amount: 4800000 },
-    { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, amount: 600000 },
-    { name: '配管内洗浄（窒素ブロー)', quantity: '15台', unit: '', unitPrice: 0, amount: 445000 },
-    { name: '現場管理費　　一式\n交通費、諸経費　　一式', quantity: '', unit: '1式', unitPrice: 0, amount: 300000 }
+    { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '1', unit: '式', unitPrice: 180000, taxRate: 10 },
+    { name: '既存フロンガス回収費', quantity: '319.48', unit: 'kg', unitPrice: 1800, taxRate: 10 },
+    { name: '回収フロンガス破壊費', quantity: '319.48', unit: 'kg', unitPrice: 2000, taxRate: 10 },
+    { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, taxRate: 10 },
+    { name: '回収ボンベ運搬費', quantity: '1', unit: '式', unitPrice: 200000, taxRate: 10 },
+    { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, taxRate: 10 },
+    { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0', unit: 'kg', unitPrice: 40000, taxRate: 10 },
+    { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, taxRate: 10 },
+    { name: '配管内洗浄（窒素ブロー)', quantity: '15', unit: '台', unitPrice: 29667, taxRate: 10 },
+    { name: '現場管理費　　一式\n交通費、諸経費　　一式', quantity: '1', unit: '式', unitPrice: 300000, taxRate: 10 }
   ];
   
   const items = est.items || defaultItems;
@@ -4016,18 +4085,24 @@ function renderEstimate(data: any): string {
   
   items.forEach((item: any) => {
     const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
-    const price = item.unitPrice || 0;
-    const taxRate = item.taxRate !== undefined ? item.taxRate : 10;
+    const price = parseFloat(item.unitPrice) || 0;
+    const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
     
+    // 税抜金額 = 個数 × 単価
     const exclTax = qty * price;
+    // 税額 = 税抜金額 × 税率 ÷ 100
     const tax = Math.round(exclTax * taxRate / 100);
+    // 税込金額 = 税抜金額 + 税額
+    const inclTax = exclTax + tax;
     
     subtotalExclTax += exclTax;
     totalTax += tax;
-    totalInclTax += (item.amount || 0);
+    totalInclTax += inclTax;
   });
   
   subtotalExclTax = Math.round(subtotalExclTax);
+  totalTax = Math.round(totalTax);
+  totalInclTax = Math.round(totalInclTax);
   
   // 現在の日付
   const today = new Date();
@@ -4122,17 +4197,26 @@ function renderEstimate(data: any): string {
             </tr>
           </thead>
           <tbody>
-            ${items.map((item: any, index: number) => `
+            ${items.map((item: any, index: number) => {
+              const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
+              const price = parseFloat(item.unitPrice) || 0;
+              const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
+              const exclTax = qty * price;
+              const tax = Math.round(exclTax * taxRate / 100);
+              const inclTax = Math.round(exclTax + tax);
+              
+              return `
               <tr>
                 <td class="border border-gray-800 p-2 text-center">${index + 1}</td>
                 <td class="border border-gray-800 p-2">${item.name}</td>
                 <td class="border border-gray-800 p-2 text-center">${item.quantity || ''}</td>
                 <td class="border border-gray-800 p-2 text-center">${item.unit || ''}</td>
-                <td class="border border-gray-800 p-2 text-right">${item.unitPrice > 0 ? '¥' + item.unitPrice.toLocaleString() : ''}</td>
-                <td class="border border-gray-800 p-2 text-center">${item.taxRate !== undefined ? item.taxRate : 10}%</td>
-                <td class="border border-gray-800 p-2 text-right font-bold">${item.amount > 0 ? '¥' + item.amount.toLocaleString() : ''}</td>
+                <td class="border border-gray-800 p-2 text-right">${price > 0 ? '¥' + price.toLocaleString() : ''}</td>
+                <td class="border border-gray-800 p-2 text-center">${taxRate}%</td>
+                <td class="border border-gray-800 p-2 text-right font-bold">${inclTax > 0 ? '¥' + inclTax.toLocaleString() : ''}</td>
               </tr>
-            `).join('')}
+              `;
+            }).join('')}
             <tr class="bg-yellow-100">
               <td colspan="6" class="border border-gray-800 p-2 text-right font-bold">合計（税込）</td>
               <td class="border border-gray-800 p-2 text-right font-bold text-base">¥${totalInclTax.toLocaleString()}</td>
