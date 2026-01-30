@@ -3109,8 +3109,9 @@ app.get('/report/:id/edit', async (c) => {
                         const secondYearMonths = parseFloat(secondYearMonthsStr.replace(/[^0-9.]/g, '')) || 0;
                         const unitPrice = parseFloat(unitPriceStr.replace(/[^0-9.]/g, '')) || 0;
                         
-                        const firstYearReduction = Math.round(targetCapacity * (firstYearMonths / 12) * reductionRate);
-                        const secondYearReduction = Math.round(targetCapacity * (secondYearMonths / 12) * reductionRate);
+                        // 計算式: 削減量 = 対象電力 × 何か月 × 削減率
+                        const firstYearReduction = Math.round(targetCapacity * firstYearMonths * reductionRate);
+                        const secondYearReduction = Math.round(targetCapacity * secondYearMonths * reductionRate);
                         
                         const firstYearAmount = Math.round(firstYearReduction * unitPrice);
                         const secondYearAmount = Math.round(secondYearReduction * unitPrice);
