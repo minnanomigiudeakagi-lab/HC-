@@ -208,6 +208,68 @@ app.delete('/api/customers/:id', async (c) => {
 // ============================================
 
 // エアコン一覧取得（顧客別）
+// 全エアコン機器一覧取得（顧客情報付き）
+app.get('/api/air-conditioners/all', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(`
+      SELECT 
+        ac.*,
+        c.name as customer_name,
+        c.facility_name as customer_facility_name
+      FROM air_conditioners ac
+      LEFT JOIN customers c ON ac.customer_id = c.id
+      ORDER BY ac.created_at DESC
+    `).all();
+    
+    return c.json({ airConditioners: results });
+  } catch (error) {
+    console.error('全エアコン一覧取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// エアコン機器詳細取得（測定データ付き）
+app.get('/api/air-conditioners/:id/details', async (c) => {
+  try {
+    const id = c.req.param('id');
+    
+    // エアコン機器情報を取得
+    const ac = await c.env.DB.prepare(`
+      SELECT 
+        ac.*,
+        c.name as customer_name,
+        c.facility_name as customer_facility_name
+      FROM air_conditioners ac
+      LEFT JOIN customers c ON ac.customer_id = c.id
+      WHERE ac.id = ?
+    `).bind(id).first();
+    
+    if (!ac) {
+      return c.json({ error: 'エアコン機器が見つかりません' }, 404);
+    }
+    
+    // 測定データ（交換前）を取得
+    const beforeMeasurement = await c.env.DB.prepare(
+      'SELECT * FROM measurements WHERE air_conditioner_id = ? AND measurement_type = ? ORDER BY measurement_date DESC LIMIT 1'
+    ).bind(id, 'before').first();
+    
+    // 測定データ（交換後）を取得
+    const afterMeasurement = await c.env.DB.prepare(
+      'SELECT * FROM measurements WHERE air_conditioner_id = ? AND measurement_type = ? ORDER BY measurement_date DESC LIMIT 1'
+    ).bind(id, 'after').first();
+    
+    return c.json({ 
+      airConditioner: ac,
+      beforeMeasurement: beforeMeasurement || null,
+      afterMeasurement: afterMeasurement || null
+    });
+  } catch (error) {
+    console.error('エアコン詳細取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// エアコン一覧取得（顧客別）
 app.get('/api/customers/:customerId/air-conditioners', async (c) => {
   try {
     const customerId = c.req.param('customerId');
@@ -219,6 +281,59 @@ app.get('/api/customers/:customerId/air-conditioners', async (c) => {
     return c.json({ airConditioners: results });
   } catch (error) {
     console.error('エアコン一覧取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// すべてのエアコン機器一覧取得（顧客名を含む）
+app.get('/api/airconditioners/all', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(`
+      SELECT 
+        ac.*,
+        c.name as customer_name,
+        c.id as customer_id,
+        ac.model as outdoor_unit_model,
+        ac.rated_power_cooling as cooling_capacity,
+        ac.rated_power_heating as heating_capacity
+      FROM air_conditioners ac
+      LEFT JOIN customers c ON ac.customer_id = c.id
+      ORDER BY c.name, ac.location
+    `).all();
+    
+    return c.json(results);
+  } catch (error) {
+    console.error('全エアコン一覧取得エラー:', error);
+    return c.json({ error: 'データ取得エラー', details: error.message }, 500);
+  }
+});
+
+// エアコン詳細取得（単一）
+app.get('/api/airconditioners/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    
+    const ac = await c.env.DB.prepare(`
+      SELECT 
+        ac.*,
+        c.name as customer_name,
+        ac.model as outdoor_unit_model,
+        ac.rated_power_cooling as cooling_capacity,
+        ac.rated_power_heating as heating_capacity,
+        ac.installation_year as manufacture_year,
+        ac.location as indoor_unit_model
+      FROM air_conditioners ac
+      LEFT JOIN customers c ON ac.customer_id = c.id
+      WHERE ac.id = ?
+    `).bind(id).first();
+    
+    if (!ac) {
+      return c.json({ error: 'エアコンが見つかりません' }, 404);
+    }
+    
+    return c.json(ac);
+  } catch (error) {
+    console.error('エアコン詳細取得エラー:', error);
     return c.json({ error: 'データ取得エラー', details: error.message }, 500);
   }
 });
@@ -893,7 +1008,7 @@ app.get('/', (c) => {
                     <div id="nav-links" class="hidden space-x-6">
                         <a href="#" onclick="showDashboard()" class="hover:text-blue-200"><i class="fas fa-home mr-2"></i>ダッシュボード</a>
                         <a href="#" onclick="showCustomers()" class="hover:text-blue-200"><i class="fas fa-users mr-2"></i>顧客管理</a>
-                        <a href="#" onclick="showMeasurements()" class="hover:text-blue-200"><i class="fas fa-clipboard-check mr-2"></i>測定データ</a>
+                        <a href="#" onclick="showAllAirConditioners()" class="hover:text-blue-200"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</a>
                         <a href="#" onclick="showStatistics()" class="hover:text-blue-200"><i class="fas fa-chart-bar mr-2"></i>統計分析</a>
                         <a href="#" onclick="logout()" class="hover:text-blue-200"><i class="fas fa-sign-out-alt mr-2"></i>ログアウト</a>
                     </div>
@@ -1226,6 +1341,88 @@ app.get('/', (c) => {
             </div>
 
             <!-- 測定データ一覧 -->
+            <!-- エアコン機器一覧 -->
+            <div id="all-airconditioners-list" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</h2>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">顧客名</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">設置場所</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">メーカー</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">室外機型番</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">冷房能力</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">暖房能力</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">測定状況</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-ac-table-body" class="divide-y divide-gray-200">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- エアコン機器詳細（測定データなし） -->
+            <div id="ac-detail" class="hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold"><i class="fas fa-wind mr-2"></i>エアコン機器詳細</h2>
+                    <button onclick="showAllAirConditioners()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-arrow-left mr-2"></i>一覧に戻る
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow p-6 mb-6">
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2">基本情報</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">顧客名</label>
+                            <p id="ac-customer-name" class="text-lg font-semibold">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">設置場所</label>
+                            <p id="ac-location" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">メーカー</label>
+                            <p id="ac-manufacturer" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">室外機型番</label>
+                            <p id="ac-outdoor-model" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">室内機型番</label>
+                            <p id="ac-indoor-model" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">製造年</label>
+                            <p id="ac-manufacture-year" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">冷房能力</label>
+                            <p id="ac-cooling-capacity" class="text-lg">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">暖房能力</label>
+                            <p id="ac-heating-capacity" class="text-lg">-</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="ac-measurements-section" class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-xl font-bold mb-4 border-b pb-2">測定データ</h3>
+                    <div id="ac-measurements-buttons" class="flex gap-4">
+                        <p class="text-gray-500">測定データがありません</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 旧測定データセクション（非表示） -->
             <div id="measurements-list" class="hidden">
                 <div class="flex justify-between items-center mb-6">
                     <h2 class="text-3xl font-bold"><i class="fas fa-clipboard-check mr-2"></i>測定データ</h2>

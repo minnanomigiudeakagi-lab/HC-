@@ -62,7 +62,7 @@ function hideAllSections() {
         'login-form', 'dashboard', 'customers-list', 'customer-form', 
         'customer-detail', 'ac-form', 'measurements-list', 'measurement-form',
         'measurement-form-before', 'measurement-form-after',
-        'statistics'
+        'statistics', 'all-airconditioners-list', 'ac-detail'
     ];
     sections.forEach(id => {
         document.getElementById(id).classList.add('hidden');
@@ -137,6 +137,128 @@ function showMeasurements() {
     hideAllSections();
     document.getElementById('measurements-list').classList.remove('hidden');
     loadMeasurements();
+}
+
+// ============================================
+// エアコン機器一覧機能
+// ============================================
+
+function showAllAirConditioners() {
+    hideAllSections();
+    document.getElementById('all-airconditioners-list').classList.remove('hidden');
+    loadAllAirConditioners();
+}
+
+async function loadAllAirConditioners() {
+    try {
+        const response = await axios.get('/api/airconditioners/all');
+        const airconditioners = response.data;
+        
+        const tbody = document.getElementById('all-ac-table-body');
+        tbody.innerHTML = '';
+        
+        if (airconditioners.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">登録されているエアコン機器がありません</td></tr>';
+            return;
+        }
+        
+        for (const ac of airconditioners) {
+            // 測定データの有無を確認
+            let measurementStatus = '<span class="text-gray-500">未測定</span>';
+            let hasBefore = false;
+            let hasAfter = false;
+            
+            try {
+                const beforeRes = await axios.get(`/api/measurements/ac/${ac.id}/before`);
+                if (beforeRes.data) hasBefore = true;
+            } catch (e) {
+                // 測定データなし
+            }
+            
+            try {
+                const afterRes = await axios.get(`/api/measurements/ac/${ac.id}/after`);
+                if (afterRes.data) hasAfter = true;
+            } catch (e) {
+                // 測定データなし
+            }
+            
+            if (hasBefore && hasAfter) {
+                measurementStatus = '<span class="text-green-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>交換前・後</span>';
+            } else if (hasBefore) {
+                measurementStatus = '<span class="text-blue-600"><i class="fas fa-check mr-1"></i>交換前のみ</span>';
+            } else if (hasAfter) {
+                measurementStatus = '<span class="text-purple-600"><i class="fas fa-check mr-1"></i>交換後のみ</span>';
+            }
+            
+            const row = `
+                <tr class="hover:bg-gray-50 cursor-pointer">
+                    <td class="px-4 py-3">${ac.customer_name || '-'}</td>
+                    <td class="px-4 py-3">${ac.location || '-'}</td>
+                    <td class="px-4 py-3">${ac.manufacturer || '-'}</td>
+                    <td class="px-4 py-3">${ac.outdoor_unit_model || '-'}</td>
+                    <td class="px-4 py-3">${ac.cooling_capacity || '-'} kW</td>
+                    <td class="px-4 py-3">${ac.heating_capacity || '-'} kW</td>
+                    <td class="px-4 py-3">${measurementStatus}</td>
+                    <td class="px-4 py-3">
+                        <button onclick="showAirConditionerDetail(${ac.id}, ${hasBefore}, ${hasAfter})" class="text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-eye mr-1"></i>詳細
+                        </button>
+                    </td>
+                </tr>
+            `;
+            tbody.innerHTML += row;
+        }
+    } catch (error) {
+        console.error('エアコン機器一覧取得エラー:', error);
+        alert('エアコン機器一覧の取得に失敗しました');
+    }
+}
+
+async function showAirConditionerDetail(acId, hasBefore, hasAfter) {
+    try {
+        const response = await axios.get(`/api/airconditioners/${acId}`);
+        const ac = response.data;
+        
+        hideAllSections();
+        document.getElementById('ac-detail').classList.remove('hidden');
+        
+        // 基本情報を表示
+        document.getElementById('ac-customer-name').textContent = ac.customer_name || '-';
+        document.getElementById('ac-location').textContent = ac.location || '-';
+        document.getElementById('ac-manufacturer').textContent = ac.manufacturer || '-';
+        document.getElementById('ac-outdoor-model').textContent = ac.outdoor_unit_model || '-';
+        document.getElementById('ac-indoor-model').textContent = ac.indoor_unit_model || '-';
+        document.getElementById('ac-manufacture-year').textContent = ac.manufacture_year || '-';
+        document.getElementById('ac-cooling-capacity').textContent = ac.cooling_capacity ? ac.cooling_capacity + ' kW' : '-';
+        document.getElementById('ac-heating-capacity').textContent = ac.heating_capacity ? ac.heating_capacity + ' kW' : '-';
+        
+        // 測定データボタンを表示
+        const buttonsContainer = document.getElementById('ac-measurements-buttons');
+        if (hasBefore || hasAfter) {
+            let buttons = '<div class="flex gap-4">';
+            if (hasBefore) {
+                buttons += `
+                    <button onclick="viewMeasurement(${acId}, 'before')" class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700">
+                        <i class="fas fa-clipboard-check mr-2"></i>交換前測定データ
+                    </button>
+                `;
+            }
+            if (hasAfter) {
+                buttons += `
+                    <button onclick="viewMeasurement(${acId}, 'after')" class="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700">
+                        <i class="fas fa-clipboard-check mr-2"></i>交換後測定データ
+                    </button>
+                `;
+            }
+            buttons += '</div>';
+            buttonsContainer.innerHTML = buttons;
+        } else {
+            buttonsContainer.innerHTML = '<p class="text-gray-500">測定データがありません</p>';
+        }
+    } catch (error) {
+        console.error('エアコン機器詳細取得エラー:', error);
+        alert('エアコン機器詳細の取得に失敗しました');
+    }
 }
 
 function showMeasurementForm() {
@@ -1878,5 +2000,408 @@ async function deleteReport(reportId) {
     } catch (error) {
         console.error('帳票削除エラー:', error);
         alert('帳票の削除に失敗しました');
+    }
+}
+
+// ============================================
+// エアコン機器一覧機能
+// ============================================
+
+// 全エアコン機器一覧を表示
+async function showAllAirConditioners() {
+    hideAllSections();
+    document.getElementById('all-air-conditioners').classList.remove('hidden');
+    
+    try {
+        const response = await axios.get('/api/air-conditioners/all');
+        const airConditioners = response.data.airConditioners || [];
+        
+        const container = document.getElementById('all-air-conditioners-list');
+        
+        if (airConditioners.length === 0) {
+            container.innerHTML = `
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+                    <i class="fas fa-info-circle text-yellow-600 text-3xl mb-3"></i>
+                    <p class="text-gray-600">登録されているエアコン機器がありません</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = `
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">顧客名</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">設置場所</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">メーカー</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">型番</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">定格電力（冷房）</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">台数</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        ${airConditioners.map(ac => `
+                            <tr class="hover:bg-gray-50 cursor-pointer" onclick="showAirConditionerDetails(${ac.id})">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-medium text-gray-900">${ac.customer_name || '不明'}</div>
+                                    <div class="text-sm text-gray-500">${ac.customer_facility_name || ''}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.location || '-'}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.manufacturer || '-'}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.model || '-'}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.rated_power_cooling || '-'} kW</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.unit_count || 1}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                    <button onclick="event.stopPropagation(); showAirConditionerDetails(${ac.id})" class="text-blue-600 hover:text-blue-800">
+                                        <i class="fas fa-eye mr-1"></i>詳細
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } catch (error) {
+        console.error('エアコン機器一覧取得エラー:', error);
+        alert('エアコン機器一覧の取得に失敗しました');
+    }
+}
+
+// エアコン機器詳細を表示（モーダル）
+async function showAirConditionerDetails(acId) {
+    try {
+        const response = await axios.get(`/api/air-conditioners/${acId}/details`);
+        const { airConditioner, beforeMeasurement, afterMeasurement } = response.data;
+        
+        // 測定データボタンのHTML
+        let measurementButtons = '';
+        if (beforeMeasurement || afterMeasurement) {
+            measurementButtons = `
+                <div class="mt-6 pt-6 border-t border-gray-200">
+                    <h4 class="text-lg font-semibold mb-4">測定データ</h4>
+                    <div class="flex gap-4">
+                        ${beforeMeasurement ? `
+                            <button onclick="showMeasurementDetails(${acId}, 'before')" class="flex-1 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700">
+                                <i class="fas fa-clipboard-list mr-2"></i>交換前測定データ
+                            </button>
+                        ` : ''}
+                        ${afterMeasurement ? `
+                            <button onclick="showMeasurementDetails(${acId}, 'after')" class="flex-1 bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700">
+                                <i class="fas fa-clipboard-check mr-2"></i>交換後測定データ
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // モーダルを作成
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50';
+        modal.innerHTML = `
+            <div class="relative top-20 mx-auto p-8 border w-full max-w-4xl shadow-lg rounded-lg bg-white">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-900">
+                        <i class="fas fa-wind text-blue-600 mr-2"></i>エアコン機器詳細
+                    </h3>
+                    <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="space-y-6">
+                    <!-- 顧客情報（顧客詳細へは遷移しない） -->
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3 text-gray-700">
+                            <i class="fas fa-building mr-2"></i>顧客情報
+                        </h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">顧客名</p>
+                                <p class="font-medium">${airConditioner.customer_name || '不明'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">施設名</p>
+                                <p class="font-medium">${airConditioner.customer_facility_name || '-'}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 機器基本情報 -->
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3 text-blue-800">
+                            <i class="fas fa-info-circle mr-2"></i>機器基本情報
+                        </h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">設置場所</p>
+                                <p class="font-medium">${airConditioner.location || '-'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">メーカー</p>
+                                <p class="font-medium">${airConditioner.manufacturer || '-'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">型番</p>
+                                <p class="font-medium">${airConditioner.model || '-'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">設置年</p>
+                                <p class="font-medium">${airConditioner.installation_year || '-'}年</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">台数</p>
+                                <p class="font-medium">${airConditioner.unit_count || 1}台</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 定格電力情報 -->
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3 text-green-800">
+                            <i class="fas fa-bolt mr-2"></i>定格電力
+                        </h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">定格電力（冷房）</p>
+                                <p class="font-medium text-lg">${airConditioner.rated_power_cooling || '-'} kW</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">定格電力（暖房）</p>
+                                <p class="font-medium text-lg">${airConditioner.rated_power_heating || '-'} kW</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 冷媒情報 -->
+                    <div class="bg-yellow-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3 text-yellow-800">
+                            <i class="fas fa-flask mr-2"></i>冷媒情報
+                        </h4>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">冷媒種類</p>
+                                <p class="font-medium">${airConditioner.refrigerant_type || '-'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">標準冷媒量</p>
+                                <p class="font-medium">${airConditioner.standard_refrigerant_amount || '-'} kg</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">追加冷媒量</p>
+                                <p class="font-medium">${airConditioner.additional_refrigerant_amount || '-'} kg</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 運転情報 -->
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3 text-purple-800">
+                            <i class="fas fa-clock mr-2"></i>運転情報
+                        </h4>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <p class="text-sm font-semibold text-gray-700 mb-2">冷房運転</p>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">時間/日:</span>
+                                        <span class="font-medium">${airConditioner.cooling_hours_per_day || '-'}時間</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">日数/月:</span>
+                                        <span class="font-medium">${airConditioner.cooling_days_per_month || '-'}日</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">月数/年:</span>
+                                        <span class="font-medium">${airConditioner.cooling_months_per_year || '-'}ヶ月</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-gray-700 mb-2">暖房運転</p>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">時間/日:</span>
+                                        <span class="font-medium">${airConditioner.heating_hours_per_day || '-'}時間</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">日数/月:</span>
+                                        <span class="font-medium">${airConditioner.heating_days_per_month || '-'}日</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-sm text-gray-600">月数/年:</span>
+                                        <span class="font-medium">${airConditioner.heating_months_per_year || '-'}ヶ月</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${measurementButtons}
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button onclick="this.closest('.fixed').remove()" class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-times mr-2"></i>閉じる
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+    } catch (error) {
+        console.error('エアコン詳細取得エラー:', error);
+        alert('エアコン詳細の取得に失敗しました');
+    }
+}
+
+// 測定データ詳細を表示（モーダル）
+async function showMeasurementDetails(acId, type) {
+    try {
+        const response = await axios.get(`/api/measurements/ac/${acId}/${type}`);
+        const measurement = response.data.measurement;
+        
+        if (!measurement) {
+            alert('測定データが見つかりません');
+            return;
+        }
+        
+        const typeLabel = type === 'before' ? '交換前' : '交換後';
+        
+        // モーダルを作成
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50';
+        modal.innerHTML = `
+            <div class="relative top-10 mx-auto p-8 border w-full max-w-5xl shadow-lg rounded-lg bg-white">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-900">
+                        <i class="fas fa-clipboard-check text-blue-600 mr-2"></i>${typeLabel}測定データ
+                    </h3>
+                    <button onclick="this.closest('.fixed').remove()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                
+                <div class="space-y-6">
+                    <!-- 測定基本情報 -->
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">測定基本情報</h4>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">測定日</p>
+                                <p class="font-medium">${new Date(measurement.measurement_date).toLocaleDateString('ja-JP')}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">測定者</p>
+                                <p class="font-medium">${measurement.measurer || '-'}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">天候</p>
+                                <p class="font-medium">${measurement.weather || '-'}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 温度データ -->
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">温度データ</h4>
+                        <div class="grid grid-cols-4 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">外気温度</p>
+                                <p class="font-medium text-lg">${measurement.outdoor_temp || '-'}°C</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">吸込温度</p>
+                                <p class="font-medium text-lg">${measurement.intake_temp || '-'}°C</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">吹出温度</p>
+                                <p class="font-medium text-lg">${measurement.outlet_temp || '-'}°C</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">温度差</p>
+                                <p class="font-medium text-lg">${measurement.temp_difference || '-'}°C</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 電流データ -->
+                    <div class="bg-yellow-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">電流データ</h4>
+                        <div class="grid grid-cols-4 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">電流S相</p>
+                                <p class="font-medium text-lg">${measurement.current_s || '-'} A</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">電流T相</p>
+                                <p class="font-medium text-lg">${measurement.current_t || '-'} A</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">電流平均</p>
+                                <p class="font-medium text-lg">${measurement.current_avg || '-'} A</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">電圧</p>
+                                <p class="font-medium text-lg">${measurement.voltage || '-'} V</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 圧力データ -->
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">圧力データ</h4>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">吸入圧力（低圧）</p>
+                                <p class="font-medium text-lg">${measurement.suction_pressure || '-'} MPa</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">吐出圧力（高圧）</p>
+                                <p class="font-medium text-lg">${measurement.discharge_pressure || '-'} MPa</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- その他測定データ -->
+                    ${measurement.other_data ? `
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">その他測定データ</h4>
+                        <div class="space-y-2">
+                            ${Object.entries(JSON.parse(measurement.other_data)).map(([key, value]) => `
+                                <div class="flex justify-between">
+                                    <span class="text-sm text-gray-600">${key}:</span>
+                                    <span class="font-medium">${value}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    ` : ''}
+                    
+                    <!-- 備考 -->
+                    ${measurement.notes ? `
+                    <div class="bg-red-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">備考</h4>
+                        <p class="text-gray-700 whitespace-pre-wrap">${measurement.notes}</p>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button onclick="this.closest('.fixed').remove()" class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-times mr-2"></i>閉じる
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+    } catch (error) {
+        console.error('測定データ取得エラー:', error);
+        alert('測定データの取得に失敗しました');
     }
 }
