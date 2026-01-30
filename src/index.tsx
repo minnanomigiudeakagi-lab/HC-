@@ -3775,14 +3775,14 @@ app.get('/report/:id/edit', async (c) => {
             const items = [];
             let i = 0;
             
-            while (document.getElementById(`itemName_\${i}`)) {
+            while (document.getElementById(\`itemName_\${i}\`)) {
                 items.push({
-                    name: document.getElementById(`itemName_\${i}`).value,
-                    quantity: document.getElementById(`itemQty_\${i}`).value,
-                    unit: document.getElementById(`itemUnit_\${i}`).value,
-                    unitPrice: parseFloat(document.getElementById(`itemPrice_\${i}`).value) || 0,
-                    taxRate: parseFloat(document.getElementById(`itemTaxRate_\${i}`).value) || 10,
-                    amount: parseFloat(document.getElementById(`itemAmount_\${i}`).value) || 0
+                    name: document.getElementById(\`itemName_\${i}\`).value,
+                    quantity: document.getElementById(\`itemQty_\${i}\`).value,
+                    unit: document.getElementById(\`itemUnit_\${i}\`).value,
+                    unitPrice: parseFloat(document.getElementById(\`itemPrice_\${i}\`).value) || 0,
+                    taxRate: parseFloat(document.getElementById(\`itemTaxRate_\${i}\`).value) || 10,
+                    amount: parseFloat(document.getElementById(\`itemAmount_\${i}\`).value) || 0
                 });
                 i++;
             }
