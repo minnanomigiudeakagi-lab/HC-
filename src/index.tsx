@@ -248,20 +248,30 @@ app.get('/api/air-conditioners/:id/details', async (c) => {
       return c.json({ error: 'エアコン機器が見つかりません' }, 404);
     }
     
-    // 測定データ（交換前）を取得
-    const beforeMeasurement = await c.env.DB.prepare(
-      'SELECT * FROM measurements WHERE air_conditioner_id = ? AND measurement_type = ? ORDER BY measurement_date DESC LIMIT 1'
-    ).bind(id, 'before').first();
+    // 測定データを取得（交換前と交換後が1つのレコードに含まれる）
+    const measurement = await c.env.DB.prepare(
+      'SELECT * FROM measurements WHERE air_conditioner_id = ? ORDER BY measurement_date DESC LIMIT 1'
+    ).bind(id).first();
     
-    // 測定データ（交換後）を取得
-    const afterMeasurement = await c.env.DB.prepare(
-      'SELECT * FROM measurements WHERE air_conditioner_id = ? AND measurement_type = ? ORDER BY measurement_date DESC LIMIT 1'
-    ).bind(id, 'after').first();
+    // 交換前データの存在確認（いずれかのフィールドが存在すればOK）
+    const hasBeforeData = measurement && (
+      measurement.indoor_intake_temp_before !== null ||
+      measurement.indoor_discharge_temp_before !== null ||
+      measurement.outdoor_temp_before !== null
+    );
+    
+    // 交換後データの存在確認
+    const hasAfterData = measurement && (
+      measurement.indoor_intake_temp_after !== null ||
+      measurement.indoor_discharge_temp_after !== null ||
+      measurement.outdoor_temp_after !== null
+    );
     
     return c.json({ 
       airConditioner: ac,
-      beforeMeasurement: beforeMeasurement || null,
-      afterMeasurement: afterMeasurement || null
+      measurement: measurement || null,
+      hasBeforeData: hasBeforeData,
+      hasAfterData: hasAfterData
     });
   } catch (error) {
     console.error('エアコン詳細取得エラー:', error);

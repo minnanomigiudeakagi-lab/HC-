@@ -2076,21 +2076,21 @@ async function showAllAirConditioners() {
 async function showAirConditionerDetails(acId) {
     try {
         const response = await axios.get(`/api/air-conditioners/${acId}/details`);
-        const { airConditioner, beforeMeasurement, afterMeasurement } = response.data;
+        const { airConditioner, measurement, hasBeforeData, hasAfterData } = response.data;
         
         // 測定データボタンのHTML
         let measurementButtons = '';
-        if (beforeMeasurement || afterMeasurement) {
+        if (hasBeforeData || hasAfterData) {
             measurementButtons = `
                 <div class="mt-6 pt-6 border-t border-gray-200">
                     <h4 class="text-lg font-semibold mb-4">測定データ</h4>
                     <div class="flex gap-4">
-                        ${beforeMeasurement ? `
+                        ${hasBeforeData ? `
                             <button onclick="showMeasurementDetails(${acId}, 'before')" class="flex-1 bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700">
                                 <i class="fas fa-clipboard-list mr-2"></i>交換前測定データ
                             </button>
                         ` : ''}
-                        ${afterMeasurement ? `
+                        ${hasAfterData ? `
                             <button onclick="showMeasurementDetails(${acId}, 'after')" class="flex-1 bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700">
                                 <i class="fas fa-clipboard-check mr-2"></i>交換後測定データ
                             </button>
@@ -2272,6 +2272,16 @@ async function showMeasurementDetails(acId, type) {
         }
         
         const typeLabel = type === 'before' ? '交換前' : '交換後';
+        const suffix = type === 'before' ? '_before' : '_after';
+        
+        // フィールド名を取得
+        const outdoorTemp = measurement[`outdoor_temp${suffix}`];
+        const indoorIntakeTemp = measurement[`indoor_intake_temp${suffix}`];
+        const indoorDischargeTemp = measurement[`indoor_discharge_temp${suffix}`];
+        const avgOutdoorAmp = measurement[`avg_outdoor_amp${suffix}`];
+        const avgOutdoorFreq = measurement[`avg_outdoor_freq${suffix}`];
+        const operationPressure = measurement[`operation_pressure${suffix}`];
+        const operationPressureLow = measurement[`operation_pressure_low${suffix}`];
         
         // モーダルを作成
         const modal = document.createElement('div');
@@ -2294,15 +2304,15 @@ async function showMeasurementDetails(acId, type) {
                         <div class="grid grid-cols-3 gap-4">
                             <div>
                                 <p class="text-sm text-gray-600">測定日</p>
-                                <p class="font-medium">${new Date(measurement.measurement_date).toLocaleDateString('ja-JP')}</p>
+                                <p class="font-medium">${measurement.measurement_date ? new Date(measurement.measurement_date).toLocaleDateString('ja-JP') : '-'}</p>
                             </div>
                             <div>
                                 <p class="text-sm text-gray-600">測定者</p>
-                                <p class="font-medium">${measurement.measurer || '-'}</p>
+                                <p class="font-medium">${measurement.measurer_name || '-'}</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">天候</p>
-                                <p class="font-medium">${measurement.weather || '-'}</p>
+                                <p class="text-sm text-gray-600">メーカー</p>
+                                <p class="font-medium">${measurement.manufacturer || '-'}</p>
                             </div>
                         </div>
                     </div>
@@ -2310,45 +2320,33 @@ async function showMeasurementDetails(acId, type) {
                     <!-- 温度データ -->
                     <div class="bg-green-50 p-4 rounded-lg">
                         <h4 class="text-lg font-semibold mb-3">温度データ</h4>
-                        <div class="grid grid-cols-4 gap-4">
+                        <div class="grid grid-cols-3 gap-4">
                             <div>
                                 <p class="text-sm text-gray-600">外気温度</p>
-                                <p class="font-medium text-lg">${measurement.outdoor_temp || '-'}°C</p>
+                                <p class="font-medium text-lg">${outdoorTemp !== null && outdoorTemp !== undefined ? outdoorTemp + '°C' : '-'}</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">吸込温度</p>
-                                <p class="font-medium text-lg">${measurement.intake_temp || '-'}°C</p>
+                                <p class="text-sm text-gray-600">室内吸込温度</p>
+                                <p class="font-medium text-lg">${indoorIntakeTemp !== null && indoorIntakeTemp !== undefined ? indoorIntakeTemp + '°C' : '-'}</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">吹出温度</p>
-                                <p class="font-medium text-lg">${measurement.outlet_temp || '-'}°C</p>
-                            </div>
-                            <div>
-                                <p class="text-sm text-gray-600">温度差</p>
-                                <p class="font-medium text-lg">${measurement.temp_difference || '-'}°C</p>
+                                <p class="text-sm text-gray-600">室内吹出温度</p>
+                                <p class="font-medium text-lg">${indoorDischargeTemp !== null && indoorDischargeTemp !== undefined ? indoorDischargeTemp + '°C' : '-'}</p>
                             </div>
                         </div>
                     </div>
                     
-                    <!-- 電流データ -->
+                    <!-- 電流・周波数データ -->
                     <div class="bg-yellow-50 p-4 rounded-lg">
-                        <h4 class="text-lg font-semibold mb-3">電流データ</h4>
-                        <div class="grid grid-cols-4 gap-4">
+                        <h4 class="text-lg font-semibold mb-3">室外機データ</h4>
+                        <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <p class="text-sm text-gray-600">電流S相</p>
-                                <p class="font-medium text-lg">${measurement.current_s || '-'} A</p>
+                                <p class="text-sm text-gray-600">平均電流</p>
+                                <p class="font-medium text-lg">${avgOutdoorAmp !== null && avgOutdoorAmp !== undefined ? avgOutdoorAmp + ' A' : '-'}</p>
                             </div>
                             <div>
-                                <p class="text-sm text-gray-600">電流T相</p>
-                                <p class="font-medium text-lg">${measurement.current_t || '-'} A</p>
-                            </div>
-                            <div>
-                                <p class="text-sm text-gray-600">電流平均</p>
-                                <p class="font-medium text-lg">${measurement.current_avg || '-'} A</p>
-                            </div>
-                            <div>
-                                <p class="text-sm text-gray-600">電圧</p>
-                                <p class="font-medium text-lg">${measurement.voltage || '-'} V</p>
+                                <p class="text-sm text-gray-600">平均周波数</p>
+                                <p class="font-medium text-lg">${avgOutdoorFreq !== null && avgOutdoorFreq !== undefined ? avgOutdoorFreq + ' Hz' : '-'}</p>
                             </div>
                         </div>
                     </div>
@@ -2358,9 +2356,62 @@ async function showMeasurementDetails(acId, type) {
                         <h4 class="text-lg font-semibold mb-3">圧力データ</h4>
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <p class="text-sm text-gray-600">吸入圧力（低圧）</p>
-                                <p class="font-medium text-lg">${measurement.suction_pressure || '-'} MPa</p>
+                                <p class="text-sm text-gray-600">運転圧力（高圧）</p>
+                                <p class="font-medium text-lg">${operationPressure !== null && operationPressure !== undefined ? operationPressure + ' MPa' : '-'}</p>
                             </div>
+                            <div>
+                                <p class="text-sm text-gray-600">運転圧力（低圧）</p>
+                                <p class="font-medium text-lg">${operationPressureLow !== null && operationPressureLow !== undefined ? operationPressureLow + ' MPa' : '-'}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 冷媒情報 -->
+                    ${measurement.refrigerant_type ? `
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">冷媒情報</h4>
+                        <div class="grid grid-cols-3 gap-4">
+                            <div>
+                                <p class="text-sm text-gray-600">冷媒種類</p>
+                                <p class="font-medium">${measurement.refrigerant_type}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-600">回収量</p>
+                                <p class="font-medium">${measurement.refrigerant_recovery_amount || '-'} kg</p>
+                            </div>
+                            ${measurement.natural_refrigerant_type ? `
+                            <div>
+                                <p class="text-sm text-gray-600">自然冷媒</p>
+                                <p class="font-medium">${measurement.natural_refrigerant_type} (${measurement.natural_refrigerant_amount || '-'} kg)</p>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    ` : ''}
+                    
+                    <!-- 備考 -->
+                    ${measurement.notes ? `
+                    <div class="bg-red-50 p-4 rounded-lg">
+                        <h4 class="text-lg font-semibold mb-3">備考</h4>
+                        <p class="text-gray-700 whitespace-pre-wrap">${measurement.notes}</p>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button onclick="this.closest('.fixed').remove()" class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
+                        <i class="fas fa-times mr-2"></i>閉じる
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+    } catch (error) {
+        console.error('測定データ取得エラー:', error);
+        alert('測定データの取得に失敗しました');
+    }
+}
                             <div>
                                 <p class="text-sm text-gray-600">吐出圧力（高圧）</p>
                                 <p class="font-medium text-lg">${measurement.discharge_pressure || '-'} MPa</p>
