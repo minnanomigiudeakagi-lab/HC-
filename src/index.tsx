@@ -2258,6 +2258,34 @@ app.get('/report/:id/edit', async (c) => {
             \`;
         }
         
+        // 見積書の金額を自動計算する関数（グローバルスコープ）
+        window.calculateItemAmount = function(index) {
+            const qtyInput = document.getElementById(\`itemQty_\${index}\`);
+            const priceInput = document.getElementById(\`itemPrice_\${index}\`);
+            const amountInput = document.getElementById(\`itemAmount_\${index}\`);
+            
+            if (!qtyInput || !priceInput || !amountInput) return;
+            
+            // 封入量から数値を抽出（"319.48kg" → 319.48）
+            const qtyStr = qtyInput.value || '1';
+            const qtyMatch = qtyStr.match(/([0-9]+\\.?[0-9]*)/);
+            const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 1;
+            
+            const price = parseFloat(priceInput.value) || 0;
+            const amount = Math.round(qty * price);
+            
+            amountInput.value = amount;
+        };
+        
+        // すべての金額を再計算する関数
+        window.calculateAllAmounts = function() {
+            let i = 0;
+            while (document.getElementById(\`itemName_\${i}\`)) {
+                calculateItemAmount(i);
+                i++;
+            }
+        };
+        
         // 月ヘッダーを更新する関数
         function updateMonthHeaders() {
             const startMonthInput = document.getElementById('startMonth').value;
@@ -2630,7 +2658,7 @@ app.get('/report/:id/edit', async (c) => {
                     <div class="bg-blue-50 p-4 rounded-lg mb-4">
                         <p class="text-sm text-gray-700">
                             <i class="fas fa-info-circle mr-2"></i>
-                            見積項目はPDFフォーマットに基づいています。項目名、封入量、室外機台数、単価、金額を編集できます。
+                            見積項目はPDFフォーマットに基づいています。単価を入力すると金額が自動計算されます。
                         </p>
                     </div>
                     
@@ -2668,14 +2696,14 @@ app.get('/report/:id/edit', async (c) => {
                             </div>
                             <div class="col-span-2">
                                 <label class="block text-xs font-medium mb-1">単価（円）</label>
-                                <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs" min="0">
+                                <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs" min="0" onchange="calculateItemAmount(\${i})">
                             </div>
                             <div class="col-span-2">
                                 <label class="block text-xs font-medium mb-1">金額（円）</label>
-                                <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs bg-gray-100" readonly>
+                                <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs" min="0">
                             </div>
                             <div class="col-span-1 pb-1">
-                                <button onclick="calculateItemAmount(\${i})" class="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600">計算</button>
+                                <button type="button" onclick="calculateItemAmount(\${i})" class="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600">計算</button>
                             </div>
                         </div>
                     </div>
@@ -2684,6 +2712,15 @@ app.get('/report/:id/edit', async (c) => {
             
             html += \`
                         </div>
+                        
+                        <div class="mt-4">
+                            <button type="button" onclick="calculateAllAmounts()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                                <i class="fas fa-calculator mr-2"></i>すべての金額を再計算
+                            </button>
+                            <span class="text-sm text-gray-600 ml-4">
+                                ※封入量と単価から金額を一括計算します
+                            </span>
+                        </div>
                     </div>
                     
                     <div>
@@ -2691,20 +2728,6 @@ app.get('/report/:id/edit', async (c) => {
                         <textarea id="estimateNotes" rows="3" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
                     </div>
                 </div>
-                
-                <script>
-                    window.calculateItemAmount = function(index) {
-                        const priceInput = document.getElementById('itemPrice_' + index);
-                        const amountInput = document.getElementById('itemAmount_' + index);
-                        
-                        if (priceInput && amountInput) {
-                            const price = parseFloat(priceInput.value) || 0;
-                            // 金額を直接入力できるようにする
-                            amountInput.readOnly = false;
-                            amountInput.classList.remove('bg-gray-100');
-                        }
-                    };
-                </script>
             \`;
             
             return html;
