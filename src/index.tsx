@@ -2785,7 +2785,7 @@ app.get('/report/:id/edit', async (c) => {
             const today = new Date();
             const issueDate = \`\${today.getFullYear()}/\${today.getMonth() + 1}/\${today.getDate()}\`;
             
-            return \`
+            let html = \`
                 <div class="space-y-6 text-sm">
                     <div class="text-center border-b-4 border-gray-800 pb-4 mb-6">
                         <h1 class="text-4xl font-bold mb-4" style="letter-spacing: 0.5em;">御　見　積　書</h1>
@@ -2925,6 +2925,38 @@ app.get('/report/:id/edit', async (c) => {
                         </table>
                     </div>
                     
+                    <div class="mb-6">
+                        <p class="font-bold mb-2">&lt;その他&gt;</p>
+                        <table class="w-full border-collapse border-2 border-gray-800 text-xs">
+                            <thead>
+                                <tr class="bg-gray-200">
+                                    <th class="border border-gray-800 p-2 w-12">No</th>
+                                    <th class="border border-gray-800 p-2">機種名</th>
+                                    <th class="border border-gray-800 p-2 w-24">封入量</th>
+                                    <th class="border border-gray-800 p-2 w-24">単価</th>
+                                    <th class="border border-gray-800 p-2 w-32">金額</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="border border-gray-800 p-2 text-center">1</td>
+                                    <td class="border border-gray-800 p-2">
+                                        <input type="text" id="otherItemName" value="\${estimate.otherItemName || '追加配管封入量'}" class="w-full px-2 py-1 border rounded text-xs">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <input type="text" id="otherItemQty" value="\${estimate.otherItemQty || ''}" class="w-full px-2 py-1 border rounded text-xs text-center">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-right">
+                                        <input type="text" id="otherItemPrice" value="\${estimate.otherItemPrice || ''}" class="w-full px-2 py-1 border rounded text-xs text-right">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-right">
+                                        <input type="text" id="otherItemAmount" value="\${estimate.otherItemAmount || ''}" class="w-full px-2 py-1 border rounded text-xs text-right">
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
                     <div class="text-right">
                         <table class="ml-auto border-collapse border-2 border-gray-800">
                             <tbody>
@@ -2944,8 +2976,13 @@ app.get('/report/:id/edit', async (c) => {
                         </table>
                     </div>
                     
+                    <div class="mt-8 p-4 bg-gray-50 border-2 border-gray-400">
+                        <label class="block font-bold mb-2">【特記事項】</label>
+                        <textarea id="estimateSpecialNotes" rows="6" class="w-full px-4 py-2 border rounded-lg text-xs">\${estimate.specialNotes || '上記金額は税込価格です。\\n\\n見積有効期限: 発行日より' + (estimate.validDays || 15) + '日間\\n\\n支払条件: 工事完了後、請求書発行月末締め翌月末払い\\n\\n納期: 受注後、ご相談\\n\\n※見積内容に関するご質問は、担当者までお気軽にお問い合わせください。'}</textarea>
+                    </div>
+                    
                     <div class="mt-8">
-                        <label class="block font-bold mb-2">備考</label>
+                        <label class="block font-bold mb-2">備考（内部メモ）</label>
                         <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
                     </div>
                 </div>
@@ -3324,6 +3361,11 @@ app.get('/report/:id/edit', async (c) => {
                 installmentYears: document.getElementById('estimateInstallmentYears').value,
                 validDays: parseInt(document.getElementById('estimateValidDays').value) || 15,
                 deliveryDate: document.getElementById('estimateDeliveryDate').value,
+                otherItemName: document.getElementById('otherItemName').value,
+                otherItemQty: document.getElementById('otherItemQty').value,
+                otherItemPrice: document.getElementById('otherItemPrice').value,
+                otherItemAmount: document.getElementById('otherItemAmount').value,
+                specialNotes: document.getElementById('estimateSpecialNotes').value,
                 notes: document.getElementById('estimateNotes').value
             };
             return data;
@@ -4025,11 +4067,11 @@ function renderEstimate(data: any): string {
           </thead>
           <tbody>
             <tr>
-              <td class="border border-gray-800 p-2"></td>
-              <td class="border border-gray-800 p-2">追加配管封入量</td>
-              <td class="border border-gray-800 p-2"></td>
-              <td class="border border-gray-800 p-2"></td>
-              <td class="border border-gray-800 p-2"></td>
+              <td class="border border-gray-800 p-2 text-center">1</td>
+              <td class="border border-gray-800 p-2">${est.otherItemName || '追加配管封入量'}</td>
+              <td class="border border-gray-800 p-2 text-center">${est.otherItemQty || ''}</td>
+              <td class="border border-gray-800 p-2 text-right">${est.otherItemPrice || ''}</td>
+              <td class="border border-gray-800 p-2 text-right">${est.otherItemAmount || ''}</td>
             </tr>
           </tbody>
         </table>
@@ -4054,9 +4096,29 @@ function renderEstimate(data: any): string {
         </table>
       </div>
       
-      ${est.notes ? `
+      ${est.specialNotes ? `
       <div class="mt-8 p-4 bg-gray-50 border-2 border-gray-400">
-        <p class="font-bold mb-2">備考</p>
+        <p class="font-bold mb-2">【特記事項】</p>
+        <p class="whitespace-pre-wrap text-xs">${est.specialNotes}</p>
+      </div>
+      ` : `
+      <div class="mt-8 p-4 bg-gray-50 border-2 border-gray-400">
+        <p class="font-bold mb-2">【特記事項】</p>
+        <p class="whitespace-pre-wrap text-xs">上記金額は税込価格です。
+
+見積有効期限: 発行日より${validDays}日間
+
+支払条件: 工事完了後、請求書発行月末締め翌月末払い
+
+納期: 受注後、ご相談
+
+※見積内容に関するご質問は、担当者までお気軽にお問い合わせください。</p>
+      </div>
+      `}
+      
+      ${est.notes ? `
+      <div class="mt-8 p-4 bg-blue-50 border-2 border-blue-400">
+        <p class="font-bold mb-2">備考（内部メモ）</p>
         <p class="whitespace-pre-wrap text-sm">${est.notes}</p>
       </div>
       ` : ''}
