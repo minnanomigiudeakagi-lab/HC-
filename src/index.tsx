@@ -2092,7 +2092,7 @@ app.get('/report/:id', async (c) => {
       }
     }
     
-    // 顧客提案の場合、最新の空調仕様試算を動的に取得
+    // 顧客提案の場合、最新の空調仕様試算と見積書を動的に取得
     if (report.report_type === 'customer_proposal') {
       const customerId = reportData.customer.id;
       
@@ -2103,19 +2103,19 @@ app.get('/report/:id', async (c) => {
       
       if (latestSpecCalc) {
         const specCalcData = JSON.parse(latestSpecCalc.report_data);
-        // 顧客提案の削減効果データを更新
-        if (reportData.customerProposal && specCalcData.specCalculation) {
-          // 削減効果データを再生成
-          const spec = specCalcData.specCalculation;
-          const reduction = spec.reductionSimulation || {};
-          
-          reportData.customerProposal.reductionDetails = {
-            annualUsage: spec.annualUsage || '',
-            reductionRate: reduction.reductionRate || '',
-            reducedUsage: reduction.reducedUsage || '',
-            // ... 他のフィールドも更新
-          };
-        }
+        reportData.specCalculation = specCalcData.specCalculation;
+        console.log('空調仕様試算データを取得しました（お客様ご提案用）');
+      }
+      
+      // 最新の見積書を取得
+      const latestEstimate = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'estimate').first();
+      
+      if (latestEstimate) {
+        const estimateData = JSON.parse(latestEstimate.report_data);
+        reportData.estimate = estimateData.estimate;
+        console.log('見積書データを取得しました（お客様ご提案用）');
       }
     }
     
@@ -3185,26 +3185,57 @@ app.get('/report/:id/edit', async (c) => {
         
         // お客様ご提案の編集フォーム
         function renderCustomerProposalEditForm() {
+            const cp = reportData.customerProposal || {};
             return \`
                 <div class="space-y-6">
                     <div class="bg-blue-50 p-4 rounded-lg mb-4">
                         <p class="text-sm text-gray-700">
                             <i class="fas fa-info-circle mr-2"></i>
-                            お客様ご提案のデータは空調仕様試算から自動生成されます。データを変更する場合は、空調仕様試算を更新してください。
+                            お客様ご提案のデータは空調仕様試算と見積書から自動生成されます。以下の項目のみ編集可能です。
                         </p>
                     </div>
                     
                     <div>
-                        <label class="block text-sm font-medium mb-2">備考（編集可能）</label>
-                        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg" placeholder="追加の備考があれば入力してください">\${reportData.customerProposal?.notes || ''}</textarea>
+                        <label class="block text-sm font-medium mb-2">ご提案有効期限</label>
+                        <input type="text" id="validUntilDate" class="w-full px-4 py-2 border rounded-lg" placeholder="例: 発行日より1か月間" value="\${cp.validUntilDate || '発行日より1か月間'}">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">B 法定点検対象機（台）</label>
+                        <input type="number" id="legalInspectionUnits" class="w-full px-4 py-2 border rounded-lg" value="\${cp.legalInspectionUnits || ''}">
+                        <p class="text-xs text-gray-500 mt-1">空白の場合、空調機台数の約73%が自動計算されます</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">CO2排出係数（t-co2/kwh）</label>
+                        <input type="number" step="0.00001" id="co2Factor" class="w-full px-4 py-2 border rounded-lg" value="\${cp.co2Factor || 0.00048}">
+                        <p class="text-xs text-gray-500 mt-1">電力会社により異なります（デフォルト: 0.00048）</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">年間点検費用（1台あたり）</label>
+                        <input type="number" id="annualInspectionFeePerUnit" class="w-full px-4 py-2 border rounded-lg" value="\${cp.annualInspectionFeePerUnit || 20000}">
+                        <p class="text-xs text-gray-500 mt-1">フロン排出抑制法の点検費用（デフォルト: 20,000円/台）</p>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">備考</label>
+                        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg" placeholder="本資料は効果を保証するものではございません。">\${cp.notes || '本資料は効果を保証するものではございません。'}</textarea>
                     </div>
                     
                     <div class="text-sm text-gray-600 p-4 bg-gray-50 rounded">
-                        <p class="font-semibold mb-2">自動生成される項目:</p>
+                        <p class="font-semibold mb-2">自動計算される項目:</p>
                         <ul class="list-disc pl-5 space-y-1">
-                            <li>基礎事項（A〜H）: 空調機台数、法定点検対象機、現在の年間消費電力量など</li>
-                            <li>Ⅱ.省エネ・環境改善事項: 基本電力量削減、年間電力量削減、CO2削減量など</li>
-                            <li>投資回収: 導入金額と年間削減金額から自動計算</li>
+                            <li>A 空調機台数 = 空調使用電力量積算の合計行の台数</li>
+                            <li>C 年間空調使用電力量 = 空調仕様試算の年間空調使用電力量</li>
+                            <li>D 現在の年間CO2排出量 = C × CO2排出係数</li>
+                            <li>E 換算係数 = CO2排出係数と同じ</li>
+                            <li>基本電力量削減 = ①省電力機（インバータ）の2年目以降削減量</li>
+                            <li>年間電力量削減 = ②使用電力量削減の削減量</li>
+                            <li>年間基本料金削減 = ①省電力機（インバータ）の2年目以降削減金額</li>
+                            <li>年間使用量削減 = ②+③+④の2年目以降削減金額の合計</li>
+                            <li>年間CO2の削減量 = 年間電力量削減 × CO2排出係数</li>
+                            <li>投資回収 = 見積書金額 ÷ （年間電気削減料金合計 + 年間点検費用）</li>
                         </ul>
                     </div>
                 </div>
@@ -3499,12 +3530,22 @@ app.get('/report/:id/edit', async (c) => {
         // お客様ご提案データを保存
         function saveCustomerProposalData() {
             const data = {...reportData};
-            // 備考フィールドのみ更新
             const currentProposal = data.customerProposal || {};
-            const notesField = document.getElementById('proposalNotes');
+            
+            // 編集可能フィールドを更新
+            const validUntilDate = document.getElementById('validUntilDate').value;
+            const legalInspectionUnits = document.getElementById('legalInspectionUnits').value;
+            const co2Factor = document.getElementById('co2Factor').value;
+            const annualInspectionFeePerUnit = document.getElementById('annualInspectionFeePerUnit').value;
+            const notes = document.getElementById('proposalNotes').value;
+            
             data.customerProposal = {
                 ...currentProposal,
-                notes: notesField ? notesField.value : ''
+                validUntilDate: validUntilDate,
+                legalInspectionUnits: legalInspectionUnits ? parseInt(legalInspectionUnits) : null,
+                co2Factor: co2Factor ? parseFloat(co2Factor) : 0.00048,
+                annualInspectionFeePerUnit: annualInspectionFeePerUnit ? parseInt(annualInspectionFeePerUnit) : 20000,
+                notes: notes
             };
             return data;
         }
@@ -4318,40 +4359,105 @@ function renderEstimate(data: any): string {
 }
 
 function renderCustomerProposal(data: any): string {
-  const { customer, specCalculation } = data;
+  const { customer, specCalculation, estimate, customerProposal } = data;
   const spec = specCalculation || {};
   const reduction = spec.reductionSimulation || {};
   const totals = spec.totals || {};
+  const cp = customerProposal || {};
   
   // 空調仕様試算からデータを取得
+  // A空調機台数 = 空調使用電力量積算の合計行の台数列
   const totalUnits = parseInt(totals.totalUnits) || 15;
-  const legalInspectionUnits = Math.round(totalUnits * 0.73); // 約73%が法定点検対象
+  
+  // B法定点検対象機（編集可能、デフォルトは約73%）
+  const legalInspectionUnits = cp.legalInspectionUnits || Math.round(totalUnits * 0.73);
+  
+  // C年間空調使用電力量 = 空調仕様試算のannualUsage
   const annualUsage = parseInt((spec.annualUsage || '360296').replace(/[^0-9]/g, ''));
-  const co2Factor = 0.00048; // t-co2/kwh
+  
+  // CO2排出係数（編集可能、デフォルト値）
+  const co2Factor = cp.co2Factor || 0.00048;
+  
+  // D現在の年間CO2排出量 = C × CO2排出係数
   const annualCO2 = (annualUsage * co2Factor).toFixed(1);
+  
+  // E換算係数 = CO2排出係数と同じ
+  const conversionFactor = co2Factor;
   
   // 電力契約情報
   const powerCompany = customer.power_company || '中国電力';
   const basicRate = parseFloat(customer.monthly_basic_charge) || 1200;
   const powerRate = parseFloat(customer.power_unit_price) || 30.00;
   
-  // 削減効果
-  const basicPowerReduction = parseFloat((reduction.secondYearOnwardReduction || '1012').replace(/[^0-9]/g, '')) || 1012;
-  const basicRateReduction = parseInt((reduction.secondYearOnwardAmount || '1214957').replace(/[^0-9]/g, '')) || 1214957;
-  const annualPowerReduction = parseInt((reduction.reducedUsage || '108089').replace(/[^0-9]/g, '')) || 108089;
-  const powerRateReduction = parseInt((reduction.powerReductionAmount2 || '3242663').replace(/[^0-9]/g, '')) || 3242663;
-  const totalReduction = basicRateReduction + powerRateReduction;
+  // 削減効果データの取得
+  // 基本電力量削減 = ①省電力機（インバータ）の2年目以降の削減量（kw）
+  const basicPowerReductionStr = (reduction.secondYearOnwardReduction || '1012 kw').replace(/[^0-9.]/g, '');
+  const basicPowerReduction = parseFloat(basicPowerReductionStr) || 1012;
+  
+  // 年間基本料金削減 = ①省電力機（インバータ）の2年目以降の削減金額
+  const basicRateReductionStr = (reduction.secondYearOnwardAmount || '1214957 円').replace(/[^0-9]/g, '');
+  const basicRateReduction = parseInt(basicRateReductionStr) || 1214957;
+  
+  // 年間電力量削減 = ②使用電力量削減の削減量（kwh）
+  const annualPowerReductionStr = (reduction.reducedUsage || '108089 kwh').replace(/[^0-9]/g, '');
+  const annualPowerReduction = parseInt(annualPowerReductionStr) || 108089;
+  
+  // 年間使用量削減 = ②+③+④の2年目以降の削減金額の合計
+  const powerReductionAmount2Str = (reduction.powerReductionAmount2 || '0').replace(/[^0-9]/g, '');
+  const powerReductionAmount2 = parseInt(powerReductionAmount2Str) || 0;
+  
+  const co2ReductionAmount2Str = (reduction.co2ReductionAmount2 || '0').replace(/[^0-9]/g, '');
+  const co2ReductionAmount2 = parseInt(co2ReductionAmount2Str) || 0;
+  
+  const energySavingReductionAmount2Str = (reduction.energySavingReductionAmount2 || '0').replace(/[^0-9]/g, '');
+  const energySavingReductionAmount2 = parseInt(energySavingReductionAmount2Str) || 0;
+  
+  const annualUsageReduction = powerReductionAmount2 + co2ReductionAmount2 + energySavingReductionAmount2;
+  
+  // 年間電気削減料金合計 = 年間基本料金削減 + 年間使用量削減
+  const totalElectricReduction = basicRateReduction + annualUsageReduction;
+  
+  // 年間CO2の削減量 = 年間電力量削減 × CO2排出係数
   const co2Reduction = (annualPowerReduction * co2Factor).toFixed(1);
   
-  // 投資回収
-  const investmentCost = 10487024; // 見積書から取得する想定
-  const annualInspectionCost = totalUnits * 20000;
-  const totalAnnualSavings = totalReduction + annualInspectionCost;
-  const paybackPeriod = (investmentCost / totalAnnualSavings).toFixed(2);
+  // 年間フロン排出抑制法　点検・報告費用
+  const inspectionUnitsCount = totalUnits; // 台数 = A空調機台数
+  const annualInspectionFeePerUnit = cp.annualInspectionFeePerUnit || 20000; // 年間点検費用（編集可能）
+  const annualInspectionCost = inspectionUnitsCount * annualInspectionFeePerUnit;
   
-  // 今日の日付
+  // 投資回収
+  // 左の値 = 見積書の御見積金額（税抜）
+  let investmentCost = 10487024; // デフォルト値
+  if (estimate && estimate.items) {
+    const subtotal = estimate.items.reduce((sum: number, item: any) => {
+      const amount = parseFloat(item.amount) || 0;
+      return sum + amount;
+    }, 0);
+    // その他の金額を加算
+    const otherAmounts = [
+      estimate.gasRecoveryAmount,
+      estimate.recoverySystemSetup,
+      estimate.nitrogenBlowAmount,
+      estimate.fieldManagementFee,
+      estimate.transportationFee
+    ].reduce((sum: number, val: any) => {
+      return sum + (parseFloat(val) || 0);
+    }, 0);
+    investmentCost = subtotal + otherAmounts;
+  }
+  
+  // 右の値 = 年間電気削減料金合計 + 年間フロン排出抑制法点検費用
+  const totalAnnualSavings = totalElectricReduction + annualInspectionCost;
+  
+  // 投資回収期間 = 導入金額 ÷ 年間削減金額合計
+  const paybackPeriod = totalAnnualSavings > 0 ? (investmentCost / totalAnnualSavings).toFixed(2) : '0.00';
+  
+  // 日付
   const today = new Date();
   const dateStr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+  
+  // ご提案有効期限（編集可能）
+  const validUntilDate = cp.validUntilDate || '発行日より1か月間';
   
   return `
     <div class="space-y-6 text-sm">
@@ -4376,7 +4482,7 @@ function renderCustomerProposal(data: any): string {
         <p>代表番号：099-225-3150</p>
         <div class="mt-3">
           <p><span class="font-bold">現場名：</span>${customer.facility_name || ''}</p>
-          <p><span class="font-bold">ご提案有効期限：</span>発行日より1か月間</p>
+          <p><span class="font-bold">ご提案有効期限：</span>${validUntilDate}</p>
         </div>
       </div>
       
@@ -4418,7 +4524,7 @@ function renderCustomerProposal(data: any): string {
           </div>
           <div class="border border-gray-300 p-3 col-span-1">
             <p class="text-xs text-gray-600 mb-1">E換算係数（電力量vs排出量）</p>
-            <p class="text-sm font-bold">${co2Factor} t-co2/kwh</p>
+            <p class="text-sm font-bold">${conversionFactor} t-co2/kwh</p>
             <p class="text-xs text-gray-500">${powerCompany} 係数</p>
           </div>
         </div>
@@ -4437,12 +4543,12 @@ function renderCustomerProposal(data: any): string {
               <td class="border border-gray-800 p-2 bg-yellow-50 font-bold">年間電力量削減</td>
               <td class="border border-gray-800 p-2 text-right font-bold">${annualPowerReduction.toLocaleString()} kwh</td>
               <td class="border border-gray-800 p-2 bg-yellow-50 font-bold">年間使用量削減</td>
-              <td class="border border-gray-800 p-2 text-right font-bold">${powerRateReduction.toLocaleString()}</td>
+              <td class="border border-gray-800 p-2 text-right font-bold">${annualUsageReduction.toLocaleString()}</td>
               <td class="border border-gray-800 p-2">円</td>
             </tr>
             <tr class="bg-blue-100">
               <td class="border border-gray-800 p-2 font-bold" colspan="3">年間電気削減料金合計</td>
-              <td class="border border-gray-800 p-2 text-right font-bold text-lg">${totalReduction.toLocaleString()}</td>
+              <td class="border border-gray-800 p-2 text-right font-bold text-lg">${totalElectricReduction.toLocaleString()}</td>
               <td class="border border-gray-800 p-2 font-bold">円</td>
             </tr>
             <tr>
@@ -4452,7 +4558,7 @@ function renderCustomerProposal(data: any): string {
             </tr>
             <tr>
               <td class="border border-gray-800 p-2 bg-gray-100" colspan="2">年間フロン排出抑制法　点検・報告費用</td>
-              <td class="border border-gray-800 p-2 text-center">${totalUnits} 台 × 年間点検費用 ¥20,000</td>
+              <td class="border border-gray-800 p-2 text-center">${inspectionUnitsCount} 台 × 年間点検費用 ¥${annualInspectionFeePerUnit.toLocaleString()}</td>
               <td class="border border-gray-800 p-2 text-right font-bold">${annualInspectionCost.toLocaleString()}</td>
               <td class="border border-gray-800 p-2">円</td>
             </tr>
@@ -4461,20 +4567,21 @@ function renderCustomerProposal(data: any): string {
         
         <div class="bg-yellow-100 border-2 border-yellow-600 p-4 mb-4">
           <h3 class="text-lg font-bold mb-2 text-center">投資回収</h3>
-          <p class="text-center text-xl">
+          <p class="text-center text-base mb-2">
             <span class="font-bold">¥${investmentCost.toLocaleString()}</span>
             <span class="mx-2">÷</span>
-            <span class="font-bold">${totalAnnualSavings.toLocaleString()}</span>
+            <span class="font-bold">¥${totalAnnualSavings.toLocaleString()}</span>
             <span class="mx-2">=</span>
             <span class="font-bold text-red-600 text-2xl">${paybackPeriod}</span>
             <span class="font-bold text-red-600 text-2xl">年</span>
           </p>
+          <p class="text-xs text-gray-600 text-center">導入金額（見積書） ÷ （年間電気削減料金合計 ＋ 年間点検費用）</p>
         </div>
         
         <div class="text-xs text-gray-600 mt-4">
           <p class="mb-2">※1　フロン漏洩点検費用、簡易点検1台1回５,000円×4回/年で算出しております</p>
           <h4 class="font-bold mb-1">備考</h4>
-          <p>本資料は効果を保証するものではございません。</p>
+          <p class="whitespace-pre-wrap">${cp.notes || '本資料は効果を保証するものではございません。'}</p>
         </div>
       </div>
     </div>
