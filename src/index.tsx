@@ -3760,10 +3760,11 @@ function renderSpecCalculation(data: any): string {
 }
 
 function renderProposalDraft(data: any): string {
-  const { customer, airConditioners, proposalDraft, specCalculation } = data;
+  const { customer, airConditioners, proposalDraft, specCalculation, estimate } = data;
   const pd = proposalDraft || {};
   const spec = specCalculation || {};
   const reduction = spec.reductionSimulation || {};
+  const est = estimate || {};
   
   // 金額・数値の抽出（文字列から数値に変換）
   const parseAmount = (str: string) => {
@@ -3800,10 +3801,22 @@ function renderProposalDraft(data: any): string {
   const year1Total = parseAmount(reduction.totalReduction1 || '0');
   const year2Total = parseAmount(reduction.totalReduction2 || '0');
   
-  // 導入金額（proposalDraftから取得、なければデフォルト）
-  const investmentCost = pd.investmentCost || 10487024;
+  // 導入金額を見積書から取得
+  // 見積書の税抜合計を計算
+  let estimateSubtotalExclTax = 0;
+  if (est.items && est.items.length > 0) {
+    est.items.forEach((item: any) => {
+      const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
+      const price = item.unitPrice || 0;
+      estimateSubtotalExclTax += qty * price;
+    });
+  }
+  estimateSubtotalExclTax = Math.round(estimateSubtotalExclTax);
   
-  // 投資回収期間の計算
+  // 導入金額: 見積書があればその金額、なければproposalDraftから、どちらもなければデフォルト
+  const investmentCost = estimateSubtotalExclTax > 0 ? estimateSubtotalExclTax : (pd.investmentCost || 10487024);
+  
+  // 投資回収期間の計算: 導入金額 ÷ 2年目以降の削減金額
   const paybackPeriod = year2Total > 0 ? (investmentCost / year2Total).toFixed(2) : '0.00';
   
   // 5年間のシミュレーション
@@ -3940,14 +3953,24 @@ function renderProposalDraft(data: any): string {
       
       <div class="mb-8">
         <h2 class="text-xl font-bold mb-4 bg-orange-100 p-2 border-l-4 border-orange-500">■導入金額・投資回収</h2>
+        ${estimateSubtotalExclTax > 0 ? `
+        <div class="mb-3 p-2 bg-blue-50 border border-blue-300 rounded text-xs">
+          <p class="text-blue-700">
+            <i class="fas fa-info-circle mr-1"></i>
+            導入金額は見積書（縦）の本体小計（税抜）と連動しています
+          </p>
+        </div>
+        ` : ''}
         <div class="grid grid-cols-2 gap-6">
           <div class="p-4 bg-gray-50 border-2 border-gray-300 rounded">
             <p class="text-gray-600 mb-1">導入金額</p>
             <p class="text-3xl font-bold text-blue-700">${investmentCost.toLocaleString()} 円</p>
+            ${estimateSubtotalExclTax > 0 ? '<p class="text-xs text-gray-500 mt-1">（見積書から自動取得）</p>' : ''}
           </div>
           <div class="p-4 bg-blue-50 border-2 border-blue-400 rounded">
-            <p class="text-gray-600 mb-1">投資回収</p>
+            <p class="text-gray-600 mb-1">投資回収期間</p>
             <p class="text-3xl font-bold text-red-600">${paybackPeriod} 年</p>
+            <p class="text-xs text-gray-500 mt-1">計算式：導入金額 ÷ 削減金額（2年目以降）</p>
           </div>
         </div>
       </div>
