@@ -62,10 +62,11 @@ function hideAllSections() {
         'login-form', 'dashboard', 'customers-list', 'customer-form', 
         'customer-detail', 'ac-form', 'measurements-list', 'measurement-form',
         'measurement-form-before', 'measurement-form-after',
-        'statistics', 'all-airconditioners-list', 'ac-detail'
+        'statistics', 'all-airconditioners-list', 'ac-detail', 'all-air-conditioners'
     ];
     sections.forEach(id => {
-        document.getElementById(id).classList.add('hidden');
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
     });
 }
 

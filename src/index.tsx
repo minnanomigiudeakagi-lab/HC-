@@ -2099,6 +2099,12 @@ app.get('/', (c) => {
                     </div>
                 </div>
             </div>
+            <!-- エアコン機器一覧 -->
+            <div id="all-air-conditioners" class="hidden">
+                <h2 class="text-3xl font-bold mb-6"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</h2>
+                <div id="all-air-conditioners-list"></div>
+            </div>
+
             <!-- 統計分析 -->
             <div id="statistics" class="hidden">
                 <h2 class="text-3xl font-bold mb-6"><i class="fas fa-chart-bar mr-2"></i>統計分析</h2>
