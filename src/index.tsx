@@ -2262,51 +2262,80 @@ app.get('/report/:id/edit', async (c) => {
         window.calculateItemAmount = function(index) {
             const qtyInput = document.getElementById(\`itemQty_\${index}\`);
             const priceInput = document.getElementById(\`itemPrice_\${index}\`);
+            const taxRateInput = document.getElementById(\`itemTaxRate_\${index}\`);
             const amountInput = document.getElementById(\`itemAmount_\${index}\`);
             
-            if (!qtyInput || !priceInput || !amountInput) return;
+            if (!qtyInput || !priceInput || !taxRateInput || !amountInput) return;
             
-            // 封入量から数値を抽出（"319.48kg" → 319.48）
+            // 個数から数値を抽出（"319.48kg" → 319.48）
             const qtyStr = qtyInput.value || '1';
             const qtyMatch = qtyStr.match(/([0-9]+\\.?[0-9]*)/);
             const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 1;
             
             const price = parseFloat(priceInput.value) || 0;
-            const amount = Math.round(qty * price);
+            const taxRate = parseFloat(taxRateInput.value) || 10;
             
-            amountInput.value = amount;
+            // 税抜金額 = 個数 × 単価
+            const amountExclTax = qty * price;
+            
+            // 税込金額 = 税抜金額 × (1 + 税率/100)
+            const amountInclTax = Math.round(amountExclTax * (1 + taxRate / 100));
+            
+            amountInput.value = amountInclTax;
             updateTotals();
         };
         
         // 合計金額を更新する関数
         window.updateTotals = function() {
-            let subtotal = 0;
+            let totalInclTax = 0;  // 税込合計
+            let totalExclTax = 0;  // 税抜合計
+            let totalTax = 0;      // 消費税合計
             let i = 0;
             
             // すべての項目の金額を合計
-            while (document.getElementById(\`itemAmount_\${i}\`)) {
+            while (document.getElementById(\`itemName_\${i}\`)) {
+                const qtyInput = document.getElementById(\`itemQty_\${i}\`);
+                const priceInput = document.getElementById(\`itemPrice_\${i}\`);
+                const taxRateInput = document.getElementById(\`itemTaxRate_\${i}\`);
                 const amountInput = document.getElementById(\`itemAmount_\${i}\`);
-                if (amountInput) {
-                    subtotal += parseFloat(amountInput.value) || 0;
+                
+                if (qtyInput && priceInput && taxRateInput && amountInput) {
+                    // 個数から数値を抽出
+                    const qtyStr = qtyInput.value || '1';
+                    const qtyMatch = qtyStr.match(/([0-9]+\\.?[0-9]*)/);
+                    const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 1;
+                    
+                    const price = parseFloat(priceInput.value) || 0;
+                    const taxRate = parseFloat(taxRateInput.value) || 10;
+                    
+                    // 税抜金額
+                    const exclTax = qty * price;
+                    
+                    // 税額
+                    const tax = Math.round(exclTax * taxRate / 100);
+                    
+                    // 税込金額
+                    const inclTax = parseFloat(amountInput.value) || 0;
+                    
+                    totalExclTax += exclTax;
+                    totalTax += tax;
+                    totalInclTax += inclTax;
                 }
                 i++;
             }
             
-            const tax = Math.round(subtotal * 0.1);
-            const total = subtotal + tax;
-            
             // 表示を更新
             const displaySubtotal = document.getElementById('displaySubtotal');
             const tableSubtotal = document.getElementById('tableSubtotal');
-            const finalSubtotal = document.getElementById('finalSubtotal');
+            const finalSubtotalExclTax = document.getElementById('finalSubtotalExclTax');
             const finalTax = document.getElementById('finalTax');
             const finalTotal = document.getElementById('finalTotal');
             
-            if (displaySubtotal) displaySubtotal.textContent = '¥' + subtotal.toLocaleString();
-            if (tableSubtotal) tableSubtotal.textContent = '¥' + subtotal.toLocaleString();
-            if (finalSubtotal) finalSubtotal.textContent = '¥' + subtotal.toLocaleString();
-            if (finalTax) finalTax.textContent = '¥' + tax.toLocaleString();
-            if (finalTotal) finalTotal.textContent = '¥' + total.toLocaleString();
+            if (displaySubtotal) displaySubtotal.textContent = '¥' + Math.round(totalExclTax).toLocaleString();
+            if (tableSubtotal) tableSubtotal.textContent = '¥' + totalInclTax.toLocaleString();
+            if (finalSubtotalExclTax) finalSubtotalExclTax.textContent = '¥' + Math.round(totalExclTax).toLocaleString();
+            if (finalTax) finalTax.textContent = '¥' + totalTax.toLocaleString();
+            if (finalTotal) finalTotal.textContent = '¥' + totalInclTax.toLocaleString();
         };
         
         // 見積項目を追加する関数
@@ -2331,13 +2360,16 @@ app.get('/report/:id/edit', async (c) => {
                     <input type="text" id="itemQty_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${newIndex})">
                 </td>
                 <td class="border border-gray-800 p-2 text-center">
-                    <input type="text" id="itemUnit_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center">
+                    <input type="text" id="itemUnit_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
                 </td>
                 <td class="border border-gray-800 p-2 text-right">
                     <input type="number" id="itemPrice_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${newIndex})">
                 </td>
+                <td class="border border-gray-800 p-2 text-center">
+                    <input type="number" id="itemTaxRate_\${newIndex}" value="10" class="w-full px-2 py-1 border rounded text-xs text-center" min="0" max="100" onchange="calculateItemAmount(\${newIndex})">
+                </td>
                 <td class="border border-gray-800 p-2 text-right font-bold">
-                    <input type="number" id="itemAmount_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right font-bold" min="0" onchange="updateTotals()">
+                    <input type="number" id="itemAmount_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right font-bold bg-gray-100" readonly>
                 </td>
                 <td class="border border-gray-800 p-2 text-center">
                     <button type="button" onclick="removeEstimateItem(\${newIndex})" class="text-red-600 hover:text-red-800" title="削除">
@@ -2378,7 +2410,8 @@ app.get('/report/:id/edit', async (c) => {
                 const qtyField = row.querySelectorAll('input')[0];
                 const unitField = row.querySelectorAll('input')[1];
                 const priceField = row.querySelectorAll('input')[2];
-                const amountField = row.querySelectorAll('input')[3];
+                const taxRateField = row.querySelectorAll('input')[3];
+                const amountField = row.querySelectorAll('input')[4];
                 const deleteBtn = row.querySelector('button');
                 
                 if (nameField) nameField.id = \`itemName_\${index}\`;
@@ -2391,9 +2424,12 @@ app.get('/report/:id/edit', async (c) => {
                     priceField.id = \`itemPrice_\${index}\`;
                     priceField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
                 }
+                if (taxRateField) {
+                    taxRateField.id = \`itemTaxRate_\${index}\`;
+                    taxRateField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
+                }
                 if (amountField) {
                     amountField.id = \`itemAmount_\${index}\`;
-                    amountField.setAttribute('onchange', 'updateTotals()');
                 }
                 if (deleteBtn) {
                     deleteBtn.setAttribute('onclick', \`removeEstimateItem(\${index})\`);
@@ -2877,10 +2913,11 @@ app.get('/report/:id/edit', async (c) => {
                                 <tr class="bg-gray-200">
                                     <th class="border border-gray-800 p-2 w-12">No</th>
                                     <th class="border border-gray-800 p-2">機種名</th>
-                                    <th class="border border-gray-800 p-2 w-24">封入量</th>
-                                    <th class="border border-gray-800 p-2 w-24">室外機台数</th>
+                                    <th class="border border-gray-800 p-2 w-20">個数</th>
+                                    <th class="border border-gray-800 p-2 w-16">単位</th>
                                     <th class="border border-gray-800 p-2 w-24">単価</th>
-                                    <th class="border border-gray-800 p-2 w-32">金額</th>
+                                    <th class="border border-gray-800 p-2 w-16">税率</th>
+                                    <th class="border border-gray-800 p-2 w-32">金額<br/>(税込)</th>
                                     <th class="border border-gray-800 p-2 w-16">操作</th>
                                 </tr>
                             </thead>
@@ -2898,13 +2935,16 @@ app.get('/report/:id/edit', async (c) => {
                                         <input type="text" id="itemQty_\${i}" value="\${item.quantity || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${i})">
                                     </td>
                                     <td class="border border-gray-800 p-2 text-center">
-                                        <input type="text" id="itemUnit_\${i}" value="\${item.unit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center">
+                                        <input type="text" id="itemUnit_\${i}" value="\${item.unit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
                                     </td>
                                     <td class="border border-gray-800 p-2 text-right">
                                         <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${i})">
                                     </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <input type="number" id="itemTaxRate_\${i}" value="\${item.taxRate !== undefined ? item.taxRate : 10}" class="w-full px-2 py-1 border rounded text-xs text-center" min="0" max="100" onchange="calculateItemAmount(\${i})">
+                                    </td>
                                     <td class="border border-gray-800 p-2 text-right font-bold">
-                                        <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs text-right font-bold" min="0" onchange="updateTotals()">
+                                        <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs text-right font-bold bg-gray-100" readonly>
                                     </td>
                                     <td class="border border-gray-800 p-2 text-center">
                                         <button type="button" onclick="removeEstimateItem(\${i})" class="text-red-600 hover:text-red-800" title="削除">
@@ -2917,7 +2957,7 @@ app.get('/report/:id/edit', async (c) => {
             
             html += \`
                                 <tr class="bg-yellow-100">
-                                    <td colspan="5" class="border border-gray-800 p-2 text-right font-bold">合計</td>
+                                    <td colspan="6" class="border border-gray-800 p-2 text-right font-bold">合計（税込）</td>
                                     <td class="border border-gray-800 p-2 text-right font-bold text-base" id="tableSubtotal">¥\${subtotal.toLocaleString()}</td>
                                     <td class="border border-gray-800 p-2"></td>
                                 </tr>
@@ -2932,7 +2972,8 @@ app.get('/report/:id/edit', async (c) => {
                                 <tr class="bg-gray-200">
                                     <th class="border border-gray-800 p-2 w-12">No</th>
                                     <th class="border border-gray-800 p-2">機種名</th>
-                                    <th class="border border-gray-800 p-2 w-24">封入量</th>
+                                    <th class="border border-gray-800 p-2 w-20">個数</th>
+                                    <th class="border border-gray-800 p-2 w-16">単位</th>
                                     <th class="border border-gray-800 p-2 w-24">単価</th>
                                     <th class="border border-gray-800 p-2 w-32">金額</th>
                                 </tr>
@@ -2945,6 +2986,9 @@ app.get('/report/:id/edit', async (c) => {
                                     </td>
                                     <td class="border border-gray-800 p-2 text-center">
                                         <input type="text" id="otherItemQty" value="\${estimate.otherItemQty || ''}" class="w-full px-2 py-1 border rounded text-xs text-center">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <input type="text" id="otherItemUnit" value="\${estimate.otherItemUnit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
                                     </td>
                                     <td class="border border-gray-800 p-2 text-right">
                                         <input type="text" id="otherItemPrice" value="\${estimate.otherItemPrice || ''}" class="w-full px-2 py-1 border rounded text-xs text-right">
@@ -2961,16 +3005,16 @@ app.get('/report/:id/edit', async (c) => {
                         <table class="ml-auto border-collapse border-2 border-gray-800">
                             <tbody>
                                 <tr class="bg-gray-100">
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計</td>
-                                    <td class="border border-gray-800 p-3 text-right w-40 font-bold" id="finalSubtotal">¥\${subtotal.toLocaleString()}</td>
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計（税抜）</td>
+                                    <td class="border border-gray-800 p-3 text-right w-40 font-bold" id="finalSubtotalExclTax">¥0</td>
                                 </tr>
                                 <tr>
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold">消費税(10％)</td>
-                                    <td class="border border-gray-800 p-3 text-right font-bold" id="finalTax">¥\${tax.toLocaleString()}</td>
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold">消費税</td>
+                                    <td class="border border-gray-800 p-3 text-right font-bold" id="finalTax">¥0</td>
                                 </tr>
                                 <tr class="bg-yellow-100">
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計</td>
-                                    <td class="border border-gray-800 p-3 text-right font-bold text-xl" id="finalTotal">¥\${total.toLocaleString()}</td>
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計（税込）</td>
+                                    <td class="border border-gray-800 p-3 text-right font-bold text-xl" id="finalTotal">¥\${subtotal.toLocaleString()}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -3348,6 +3392,7 @@ app.get('/report/:id/edit', async (c) => {
                     quantity: document.getElementById(\`itemQty_\${i}\`).value,
                     unit: document.getElementById(\`itemUnit_\${i}\`).value,
                     unitPrice: parseFloat(document.getElementById(\`itemPrice_\${i}\`).value) || 0,
+                    taxRate: parseFloat(document.getElementById(\`itemTaxRate_\${i}\`).value) || 10,
                     amount: parseFloat(document.getElementById(\`itemAmount_\${i}\`).value) || 0
                 });
                 i++;
@@ -3363,6 +3408,7 @@ app.get('/report/:id/edit', async (c) => {
                 deliveryDate: document.getElementById('estimateDeliveryDate').value,
                 otherItemName: document.getElementById('otherItemName').value,
                 otherItemQty: document.getElementById('otherItemQty').value,
+                otherItemUnit: document.getElementById('otherItemUnit').value,
                 otherItemPrice: document.getElementById('otherItemPrice').value,
                 otherItemAmount: document.getElementById('otherItemAmount').value,
                 specialNotes: document.getElementById('estimateSpecialNotes').value,
@@ -3939,9 +3985,26 @@ function renderEstimate(data: any): string {
   ];
   
   const items = est.items || defaultItems;
-  const subtotal = items.reduce((sum: number, item: any) => sum + (item.amount || 0), 0);
-  const tax = Math.round(subtotal * 0.1);
-  const total = subtotal + tax;
+  
+  // 税抜合計、消費税合計、税込合計を計算
+  let subtotalExclTax = 0;
+  let totalTax = 0;
+  let totalInclTax = 0;
+  
+  items.forEach((item: any) => {
+    const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
+    const price = item.unitPrice || 0;
+    const taxRate = item.taxRate !== undefined ? item.taxRate : 10;
+    
+    const exclTax = qty * price;
+    const tax = Math.round(exclTax * taxRate / 100);
+    
+    subtotalExclTax += exclTax;
+    totalTax += tax;
+    totalInclTax += (item.amount || 0);
+  });
+  
+  subtotalExclTax = Math.round(subtotalExclTax);
   
   // 現在の日付
   const today = new Date();
@@ -3989,7 +4052,7 @@ function renderEstimate(data: any): string {
       
       <div class="text-center my-8 p-6 bg-gray-50 border-4 border-gray-800">
         <p class="text-lg mb-2">御見積金額</p>
-        <p class="text-5xl font-bold text-red-600">¥${subtotal.toLocaleString()}</p>
+        <p class="text-5xl font-bold text-red-600">¥${subtotalExclTax.toLocaleString()}</p>
         <p class="text-base mt-2">（消費税別途）</p>
       </div>
       
@@ -4012,7 +4075,7 @@ function renderEstimate(data: any): string {
       <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
         <div>
           <p class="font-bold mb-1">消費税</p>
-          <p>10%</p>
+          <p>項目ごとに異なる税率を適用</p>
         </div>
         <div>
           <p class="font-bold mb-1">納期</p>
@@ -4028,10 +4091,11 @@ function renderEstimate(data: any): string {
             <tr class="bg-gray-200">
               <th class="border border-gray-800 p-2 w-12">No</th>
               <th class="border border-gray-800 p-2">機種名</th>
-              <th class="border border-gray-800 p-2 w-24">封入量</th>
-              <th class="border border-gray-800 p-2 w-24">室外機台数</th>
+              <th class="border border-gray-800 p-2 w-20">個数</th>
+              <th class="border border-gray-800 p-2 w-16">単位</th>
               <th class="border border-gray-800 p-2 w-24">単価</th>
-              <th class="border border-gray-800 p-2 w-32">金額</th>
+              <th class="border border-gray-800 p-2 w-16">税率</th>
+              <th class="border border-gray-800 p-2 w-32">金額<br/>(税込)</th>
             </tr>
           </thead>
           <tbody>
@@ -4042,12 +4106,13 @@ function renderEstimate(data: any): string {
                 <td class="border border-gray-800 p-2 text-center">${item.quantity || ''}</td>
                 <td class="border border-gray-800 p-2 text-center">${item.unit || ''}</td>
                 <td class="border border-gray-800 p-2 text-right">${item.unitPrice > 0 ? '¥' + item.unitPrice.toLocaleString() : ''}</td>
+                <td class="border border-gray-800 p-2 text-center">${item.taxRate !== undefined ? item.taxRate : 10}%</td>
                 <td class="border border-gray-800 p-2 text-right font-bold">${item.amount > 0 ? '¥' + item.amount.toLocaleString() : ''}</td>
               </tr>
             `).join('')}
             <tr class="bg-yellow-100">
-              <td colspan="5" class="border border-gray-800 p-2 text-right font-bold">合計</td>
-              <td class="border border-gray-800 p-2 text-right font-bold text-base">¥${subtotal.toLocaleString()}</td>
+              <td colspan="6" class="border border-gray-800 p-2 text-right font-bold">合計（税込）</td>
+              <td class="border border-gray-800 p-2 text-right font-bold text-base">¥${totalInclTax.toLocaleString()}</td>
             </tr>
           </tbody>
         </table>
@@ -4060,7 +4125,8 @@ function renderEstimate(data: any): string {
             <tr class="bg-gray-200">
               <th class="border border-gray-800 p-2 w-12">No</th>
               <th class="border border-gray-800 p-2">機種名</th>
-              <th class="border border-gray-800 p-2 w-24">封入量</th>
+              <th class="border border-gray-800 p-2 w-20">個数</th>
+              <th class="border border-gray-800 p-2 w-16">単位</th>
               <th class="border border-gray-800 p-2 w-24">単価</th>
               <th class="border border-gray-800 p-2 w-32">金額</th>
             </tr>
@@ -4070,6 +4136,7 @@ function renderEstimate(data: any): string {
               <td class="border border-gray-800 p-2 text-center">1</td>
               <td class="border border-gray-800 p-2">${est.otherItemName || '追加配管封入量'}</td>
               <td class="border border-gray-800 p-2 text-center">${est.otherItemQty || ''}</td>
+              <td class="border border-gray-800 p-2 text-center">${est.otherItemUnit || ''}</td>
               <td class="border border-gray-800 p-2 text-right">${est.otherItemPrice || ''}</td>
               <td class="border border-gray-800 p-2 text-right">${est.otherItemAmount || ''}</td>
             </tr>
@@ -4081,16 +4148,16 @@ function renderEstimate(data: any): string {
         <table class="ml-auto border-collapse border-2 border-gray-800">
           <tbody>
             <tr class="bg-gray-100">
-              <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計</td>
-              <td class="border border-gray-800 p-3 text-right w-40 font-bold">¥${subtotal.toLocaleString()}</td>
+              <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計（税抜）</td>
+              <td class="border border-gray-800 p-3 text-right w-40 font-bold">¥${subtotalExclTax.toLocaleString()}</td>
             </tr>
             <tr>
-              <td class="border border-gray-800 p-3 pr-8 font-bold">消費税(10％)</td>
-              <td class="border border-gray-800 p-3 text-right font-bold">¥${tax.toLocaleString()}</td>
+              <td class="border border-gray-800 p-3 pr-8 font-bold">消費税</td>
+              <td class="border border-gray-800 p-3 text-right font-bold">¥${totalTax.toLocaleString()}</td>
             </tr>
             <tr class="bg-yellow-100">
-              <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計</td>
-              <td class="border border-gray-800 p-3 text-right font-bold text-xl">¥${total.toLocaleString()}</td>
+              <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計（税込）</td>
+              <td class="border border-gray-800 p-3 text-right font-bold text-xl">¥${totalInclTax.toLocaleString()}</td>
             </tr>
           </tbody>
         </table>
