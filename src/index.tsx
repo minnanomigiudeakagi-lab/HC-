@@ -3383,23 +3383,40 @@ function renderProposalDraft(data: any): string {
   const spec = specCalculation || {};
   const reduction = spec.reductionSimulation || {};
   
-  // 削減金額の計算（空調仕様試算のデータから）
-  const contractPowerReduction = reduction.secondYearOnwardReduction || '84 kw';
-  const annualUsageReduction = reduction.reducedUsage || '108,089 kwh';
-  
-  // 金額の抽出（文字列から数値に変換）
+  // 金額・数値の抽出（文字列から数値に変換）
   const parseAmount = (str: string) => {
     if (!str) return 0;
-    return parseInt(str.replace(/[^0-9]/g, '')) || 0;
+    return parseInt(str.replace(/[^0-9.-]/g, '')) || 0;
   };
   
+  const parseFloat2 = (str: string) => {
+    if (!str) return 0;
+    return parseFloat(str.replace(/[^0-9.-]/g, '')) || 0;
+  };
+  
+  // 期待削減効果のデータ（空調仕様試算から取得）
+  // ■契約電力
+  // 1年目: ①基本料金（デマンド）の1年目の削減電力と同じ
+  const contractPower1Year = reduction.firstYearReduction || '0 kw';
+  
+  // 2年目以降: ①基本料金（デマンド）の2年目以降の削減電力 ÷ 12
+  const secondYearReductionKw = parseFloat2(reduction.secondYearOnwardReduction || '0');
+  const contractPower2YearOnward = (secondYearReductionKw / 12).toFixed(0) + ' kw';
+  
+  // ■削減電力と使用電力
+  // ②使用電力料金の削減電力と同じ
+  const usageReduction = reduction.reducedUsage || '108,089 kwh';
+  
+  // ■削減CO2
+  // 使用電力 × 0.617 kg-CO2/kWh
+  const co2Factor = 0.617;
+  const usageReductionKwh = parseAmount(usageReduction);
+  const co2Reduction = Math.round(usageReductionKwh * co2Factor).toLocaleString();
+  
+  // ■削減金額
+  // 空調仕様試算の合計金額と同じ
   const year1Total = parseAmount(reduction.totalReduction1 || '0');
   const year2Total = parseAmount(reduction.totalReduction2 || '0');
-  
-  // CO2削減量の計算 (使用電力量 × 0.617 kg-CO2/kWh)
-  const co2Factor = 0.617;
-  const usageReduction = parseAmount(annualUsageReduction);
-  const co2Reduction = Math.round(usageReduction * co2Factor).toLocaleString();
   
   // 導入金額（proposalDraftから取得、なければデフォルト）
   const investmentCost = pd.investmentCost || 10487024;
@@ -3473,15 +3490,15 @@ function renderProposalDraft(data: any): string {
           <tbody>
             <tr class="bg-white">
               <td class="border-2 border-gray-400 p-3 font-bold">１年目</td>
-              <td class="border-2 border-gray-400 p-3 text-center">0 kw</td>
-              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${annualUsageReduction}</td>
+              <td class="border-2 border-gray-400 p-3 text-center">${contractPower1Year}</td>
+              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${usageReduction}</td>
               <td class="border-2 border-gray-400 p-3 text-center">${co2Reduction} kg</td>
               <td class="border-2 border-gray-400 p-3 text-right font-bold text-lg text-red-600">${year1Total.toLocaleString()} 円</td>
             </tr>
             <tr class="bg-yellow-50">
               <td class="border-2 border-gray-400 p-3 font-bold">２年目以降</td>
-              <td class="border-2 border-gray-400 p-3 text-center">${contractPowerReduction}</td>
-              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${annualUsageReduction}</td>
+              <td class="border-2 border-gray-400 p-3 text-center">${contractPower2YearOnward}</td>
+              <td class="border-2 border-gray-400 p-3 text-center" colspan="2">${usageReduction}</td>
               <td class="border-2 border-gray-400 p-3 text-center">${co2Reduction} kg</td>
               <td class="border-2 border-gray-400 p-3 text-right font-bold text-lg text-red-600">${year2Total.toLocaleString()} 円</td>
             </tr>
