@@ -2593,16 +2593,16 @@ app.get('/report/:id/edit', async (c) => {
                             <table class="min-w-full border-collapse border border-gray-300">
                                 <thead>
                                     <tr class="bg-gray-100" id="month-headers">
-                                        \${months.map((month, i) => \`<th class="border border-gray-300 p-2 text-sm">\${month}</th>\`).join('')}
+                                        ${months.map((month, i) => `<th class="border border-gray-300 p-2 text-sm">\${month}</th>`).join('')}
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr id="usage-inputs">
-                                        \${months.map((month, i) => \`
+                                        ${months.map((month, i) => `
                                             <td class="border border-gray-300 p-2">
                                                 <input type="number" id="usage_\${i}" value="\${monthlyUsage[i] || 60000}" class="w-full px-2 py-1 border rounded text-right">
                                             </td>
-                                        \`).join('')}
+                                        `).join('')}
                                     </tr>
                                 </tbody>
                             </table>
@@ -2907,7 +2907,7 @@ app.get('/report/:id/edit', async (c) => {
                         <h3 class="text-lg font-bold mb-4">空調使用電力量積算</h3>
                         <p class="text-sm text-gray-600 mb-4">各エアコン機器の仕様と年間使用電力量を入力してください。</p>
                         <div id="equipment-list" class="space-y-4">
-                            \${equipments.map((eq, i) => \`
+                            ${equipments.map((eq, i) => `
                                 <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${i}">
                                     <div class="flex justify-between items-center mb-4">
                                         <h4 class="font-bold">機器 \${i + 1}</h4>
@@ -2994,7 +2994,7 @@ app.get('/report/:id/edit', async (c) => {
                                         </div>
                                     </div>
                                 </div>
-                            \`).join('')}
+                            `).join('')}
                         </div>
                         <button type="button" onclick="addEquipment()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
                             <i class="fas fa-plus mr-2"></i>機器を追加
@@ -3196,7 +3196,7 @@ app.get('/report/:id/edit', async (c) => {
                         <p class="text-xs text-gray-500 mt-1">※この金額で投資回収期間が自動計算されます</p>
                     </div>
                     
-                    \${reduction.totalReduction1 ? \`
+                    ${reduction.totalReduction1 ? `
                     <div class="bg-gray-50 p-4 rounded-lg border">
                         <h3 class="font-bold mb-3 text-sm">削減効果（参照のみ）</h3>
                         <div class="grid grid-cols-2 gap-4 text-sm">
@@ -3210,7 +3210,7 @@ app.get('/report/:id/edit', async (c) => {
                             </div>
                         </div>
                     </div>
-                    \` : ''}
+                    ` : ''}
                     
                     <div>
                         <label class="block text-sm font-medium mb-2">備考</label>
@@ -3775,14 +3775,14 @@ app.get('/report/:id/edit', async (c) => {
             const items = [];
             let i = 0;
             
-            while (document.getElementById(\`itemName_\${i}\`)) {
+            while (document.getElementById(`itemName_\${i}`)) {
                 items.push({
-                    name: document.getElementById(\`itemName_\${i}\`).value,
-                    quantity: document.getElementById(\`itemQty_\${i}\`).value,
-                    unit: document.getElementById(\`itemUnit_\${i}\`).value,
-                    unitPrice: parseFloat(document.getElementById(\`itemPrice_\${i}\`).value) || 0,
-                    taxRate: parseFloat(document.getElementById(\`itemTaxRate_\${i}\`).value) || 10,
-                    amount: parseFloat(document.getElementById(\`itemAmount_\${i}\`).value) || 0
+                    name: document.getElementById(`itemName_\${i}`).value,
+                    quantity: document.getElementById(`itemQty_\${i}`).value,
+                    unit: document.getElementById(`itemUnit_\${i}`).value,
+                    unitPrice: parseFloat(document.getElementById(`itemPrice_\${i}`).value) || 0,
+                    taxRate: parseFloat(document.getElementById(`itemTaxRate_\${i}`).value) || 10,
+                    amount: parseFloat(document.getElementById(`itemAmount_\${i}`).value) || 0
                 });
                 i++;
             }
