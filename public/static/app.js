@@ -16,6 +16,27 @@ const MANUFACTURERS = [
 
 // ページ読み込み時
 document.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM loaded');
+    
+    // ログインボタンのイベントリスナー
+    const loginButton = document.getElementById('login-button');
+    if (loginButton) {
+        console.log('Login button found, adding event listener');
+        loginButton.addEventListener('click', login);
+    } else {
+        console.error('Login button not found!');
+    }
+    
+    // Enterキーでログイン
+    const passwordInput = document.getElementById('password');
+    if (passwordInput) {
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                login();
+            }
+        });
+    }
+    
     // セッションストレージからユーザー情報を取得
     const user = sessionStorage.getItem('user');
     if (user) {
@@ -29,18 +50,24 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================
 
 async function login() {
+    console.log('login() function called');
     const username = document.getElementById('username').value;
     const password = document.getElementById('password').value;
+    console.log('Username:', username, 'Password:', password);
     
     try {
+        console.log('Sending login request...');
         const response = await axios.post('/api/auth/login', { username, password });
+        console.log('Login response:', response.data);
         
         if (response.data.success) {
             currentUser = response.data.user;
             sessionStorage.setItem('user', JSON.stringify(currentUser));
+            console.log('Login successful, calling showDashboard()');
             showDashboard();
         }
     } catch (error) {
+        console.error('Login error:', error);
         alert('ログインに失敗しました: ' + (error.response?.data?.error || error.message));
     }
 }
@@ -71,11 +98,18 @@ function hideAllSections() {
 }
 
 function showDashboard() {
-    if (!currentUser) return;
+    console.log('showDashboard() called, currentUser:', currentUser);
+    if (!currentUser) {
+        console.error('No currentUser, returning');
+        return;
+    }
     
+    console.log('Hiding all sections...');
     hideAllSections();
+    console.log('Showing dashboard and nav-links...');
     document.getElementById('dashboard').classList.remove('hidden');
     document.getElementById('nav-links').classList.remove('hidden');
+    console.log('Loading dashboard data...');
     loadDashboardData();
 }
 
