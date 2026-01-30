@@ -2241,6 +2241,25 @@ app.get('/report/:id', async (c) => {
           }
         }
         
+        // ①省電力機（インバータ）の削減量と削減金額を再計算
+        // 計算式: 削減量 = 対象電力 × 何か月 × 削減率
+        const targetCapacity = parseFloat((reduction.targetCapacity || '0').replace(/[^0-9.]/g, '')) || 0;
+        const firstYearMonths = parseFloat((reduction.firstYearMonths || '0').replace(/[^0-9.]/g, '')) || 0;
+        const secondYearMonths = parseFloat((reduction.secondYearOnwardMonths || '12').replace(/[^0-9.]/g, '')) || 12;
+        const reductionRatePercent = parseFloat((reduction.reductionRate || '30').replace(/[^0-9.]/g, '')) || 30;
+        const unitPrice = parseFloat((reduction.unitPrice || reportData.customer.monthly_basic_charge || '1200').replace(/[^0-9.]/g, '')) || 1200;
+        
+        const firstYearReduction = Math.round(targetCapacity * firstYearMonths * (reductionRatePercent / 100));
+        const secondYearReduction = Math.round(targetCapacity * secondYearMonths * (reductionRatePercent / 100));
+        
+        const firstYearAmount = Math.round(firstYearReduction * unitPrice);
+        const secondYearAmount = Math.round(secondYearReduction * unitPrice);
+        
+        reduction.firstYearReduction = firstYearReduction.toLocaleString() + ' kw';
+        reduction.secondYearOnwardReduction = secondYearReduction.toLocaleString() + ' kw';
+        reduction.firstYearAmount = firstYearAmount.toLocaleString() + ' 円';
+        reduction.secondYearOnwardAmount = secondYearAmount.toLocaleString() + ' 円';
+        
         // ②使用電力量削減の金額を再計算
         const powerRateReduction = Math.round(reducedUsage * powerRate);
         reduction.reducedUsage = reducedUsage.toLocaleString() + ' kwh';
@@ -2257,10 +2276,9 @@ app.get('/report/:id', async (c) => {
         reduction.energySavingReductionAmount1 = energySavingReduction.toLocaleString() + ' 円';
         reduction.energySavingReductionAmount2 = energySavingReduction.toLocaleString() + ' 円';
         
-        // 合計を再計算（①の金額は変わらないので既存の値を使用）
-        const basicRateReduction = parseInt((reduction.secondYearOnwardAmount || '0').replace(/[^0-9]/g, '')) || 0;
-        const totalReduction1 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
-        const totalReduction2 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
+        // 合計を再計算
+        const totalReduction1 = firstYearAmount + powerRateReduction + co2Reduction + energySavingReduction;
+        const totalReduction2 = secondYearAmount + powerRateReduction + co2Reduction + energySavingReduction;
         
         reduction.totalReduction1 = totalReduction1.toLocaleString() + ' 円';
         reduction.totalReduction2 = totalReduction2.toLocaleString() + ' 円';
