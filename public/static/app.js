@@ -1664,16 +1664,11 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
     });
     
     // 顧客管理と現状分析試算から単価を取得
-    // 現状分析試算から年間空調使用電力量を取得
-    console.log('generateSpecCalculationData - currentAnalysisData:', currentAnalysisData);
-    console.log('generateSpecCalculationData - totalAcUsage:', currentAnalysisData ? currentAnalysisData.totalAcUsage : 'N/A');
+    // 削減シミュレーションには空調使用電力量積算の合計を使用
+    const annualAcUsage = totalUsage; // 各機器の年間合計の合計
     
-    const annualAcUsage = currentAnalysisData && currentAnalysisData.totalAcUsage 
-        ? currentAnalysisData.totalAcUsage 
-        : totalUsage; // フォールバック：エアコンから計算した合計
-    
-    console.log('generateSpecCalculationData - annualAcUsage:', annualAcUsage);
-    console.log('generateSpecCalculationData - totalUsage (fallback):', totalUsage);
+    console.log('generateSpecCalculationData - totalUsage (空調使用電力量積算の合計):', totalUsage);
+    console.log('generateSpecCalculationData - annualAcUsage (削減シミュレーション用):', annualAcUsage);
     
     // ①省電力機（インバータ）の単価 = 月額基本料金
     const basicRate = parseFloat(customer.monthly_basic_charge) || 0;

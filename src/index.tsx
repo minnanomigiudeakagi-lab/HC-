@@ -2004,64 +2004,91 @@ app.get('/report/:id', async (c) => {
       }
     }
     
-    // 空調仕様試算の場合、最新の現状分析試算を動的に取得
+    // 空調仕様試算の場合、annualUsageをtotals.totalUsageから設定
     if (report.report_type === 'spec_calculation') {
+      if (reportData.specCalculation && reportData.specCalculation.totals) {
+        const totals = reportData.specCalculation.totals;
+        // totals.totalUsageから数値を抽出（カンマを除去）
+        const totalUsageValue = parseInt((totals.totalUsage || '0').replace(/,/g, '')) || 0;
+        
+        // annualUsageを更新（ヘッダー部分）
+        reportData.specCalculation.annualUsage = totalUsageValue.toLocaleString() + ' kwh';
+        
+        // 削減シミュレーションの再計算
+        const customerId = reportData.customer.id;
+        const reduction = reportData.specCalculation.reductionSimulation || {};
+        const reductionRate = 0.30; // 30%削減
+        const reducedUsage = Math.round(totalUsageValue * reductionRate);
+        const powerRate = parseFloat(reportData.customer.power_unit_price) || 30.00;
+        
+        // 現状分析試算からCO2係数と省エネ単価を取得（削減金額計算用）
+        let co2Factor = 0.00;
+        let energySavingPrice = 0.00;
+        
+        const latestCurrentAnalysis = await c.env.DB.prepare(
+          'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+        ).bind(customerId, 'current_analysis').first();
+        
+        if (latestCurrentAnalysis) {
+          const currentAnalysisData = JSON.parse(latestCurrentAnalysis.report_data);
+          if (currentAnalysisData.currentAnalysis) {
+            co2Factor = currentAnalysisData.currentAnalysis.co2Factor || 0.00;
+            energySavingPrice = currentAnalysisData.currentAnalysis.energySavingPrice || 0.00;
+          }
+        }
+        
+        // ②使用電力量削減の金額を再計算
+        const powerRateReduction = Math.round(reducedUsage * powerRate);
+        reduction.reducedUsage = reducedUsage.toLocaleString() + ' kwh';
+        reduction.powerReductionAmount1 = powerRateReduction.toLocaleString() + ' 円';
+        reduction.powerReductionAmount2 = powerRateReduction.toLocaleString() + ' 円';
+        
+        // ③CO2削減金額を再計算
+        const co2Reduction = Math.round(reducedUsage * co2Factor);
+        reduction.co2ReductionAmount1 = co2Reduction.toLocaleString() + ' 円';
+        reduction.co2ReductionAmount2 = co2Reduction.toLocaleString() + ' 円';
+        
+        // ④省エネ削減金額を再計算
+        const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
+        reduction.energySavingReductionAmount1 = energySavingReduction.toLocaleString() + ' 円';
+        reduction.energySavingReductionAmount2 = energySavingReduction.toLocaleString() + ' 円';
+        
+        // 合計を再計算（①の金額は変わらないので既存の値を使用）
+        const basicRateReduction = parseInt((reduction.secondYearOnwardAmount || '0').replace(/[^0-9]/g, '')) || 0;
+        const totalReduction1 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
+        const totalReduction2 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
+        
+        reduction.totalReduction1 = totalReduction1.toLocaleString() + ' 円';
+        reduction.totalReduction2 = totalReduction2.toLocaleString() + ' 円';
+        
+        reportData.specCalculation.reductionSimulation = reduction;
+        
+        console.log('空調使用電力量積算の合計から年間空調使用電力量を設定:', totalUsageValue);
+      }
+    }
+    
+    // 現状分析試算の場合、最新の空調仕様試算からtotalAcUsageを取得
+    if (report.report_type === 'current_analysis') {
       const customerId = reportData.customer.id;
       
-      // 最新の現状分析試算を取得
-      const latestCurrentAnalysis = await c.env.DB.prepare(
+      // 最新の空調仕様試算を取得
+      const latestSpecCalc = await c.env.DB.prepare(
         'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
-      ).bind(customerId, 'current_analysis').first();
+      ).bind(customerId, 'spec_calculation').first();
       
-      if (latestCurrentAnalysis) {
-        const currentAnalysisData = JSON.parse(latestCurrentAnalysis.report_data);
-        // 年間空調使用電力量を更新
-        if (currentAnalysisData.currentAnalysis && currentAnalysisData.currentAnalysis.totalAcUsage) {
-          const totalAcUsage = currentAnalysisData.currentAnalysis.totalAcUsage;
-          if (reportData.specCalculation) {
-            // annualUsageを更新（ヘッダー部分と削減シミュレーション用）
-            reportData.specCalculation.annualUsage = totalAcUsage.toLocaleString() + ' kwh';
-            
-            // 注意：totals.totalUsageは各機器の合計なので更新しない
-            
-            // 削減シミュレーションの再計算
-            const reduction = reportData.specCalculation.reductionSimulation || {};
-            const reductionRate = 0.30; // 30%削減
-            const reducedUsage = Math.round(totalAcUsage * reductionRate);
-            const powerRate = parseFloat(reportData.customer.power_unit_price) || 30.00;
-            const co2Factor = currentAnalysisData.currentAnalysis.co2Factor || 0.00;
-            const energySavingPrice = currentAnalysisData.currentAnalysis.energySavingPrice || 0.00;
-            
-            // ②使用電力量削減の金額を再計算
-            const powerRateReduction = Math.round(reducedUsage * powerRate);
-            reduction.reducedUsage = reducedUsage.toLocaleString() + ' kwh';
-            reduction.powerReductionAmount1 = powerRateReduction.toLocaleString() + ' 円';
-            reduction.powerReductionAmount2 = powerRateReduction.toLocaleString() + ' 円';
-            
-            // ③CO2削減金額を再計算
-            const co2Reduction = Math.round(reducedUsage * co2Factor);
-            reduction.co2ReductionAmount1 = co2Reduction.toLocaleString() + ' 円';
-            reduction.co2ReductionAmount2 = co2Reduction.toLocaleString() + ' 円';
-            
-            // ④省エネ削減金額を再計算
-            const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
-            reduction.energySavingReductionAmount1 = energySavingReduction.toLocaleString() + ' 円';
-            reduction.energySavingReductionAmount2 = energySavingReduction.toLocaleString() + ' 円';
-            
-            // 合計を再計算（①の金額は変わらないので既存の値を使用）
-            const basicRateReduction = parseInt((reduction.secondYearOnwardAmount || '0').replace(/[^0-9]/g, '')) || 0;
-            const totalReduction1 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
-            const totalReduction2 = basicRateReduction + powerRateReduction + co2Reduction + energySavingReduction;
-            
-            reduction.totalReduction1 = totalReduction1.toLocaleString() + ' 円';
-            reduction.totalReduction2 = totalReduction2.toLocaleString() + ' 円';
-            
-            reportData.specCalculation.reductionSimulation = reduction;
+      if (latestSpecCalc) {
+        const specCalcData = JSON.parse(latestSpecCalc.report_data);
+        if (specCalcData.specCalculation && specCalcData.specCalculation.totals) {
+          // totals.totalUsageから数値を抽出
+          const totalUsageValue = parseInt((specCalcData.specCalculation.totals.totalUsage || '0').replace(/,/g, '')) || 0;
+          
+          if (reportData.currentAnalysis && totalUsageValue > 0) {
+            reportData.currentAnalysis.totalAcUsage = totalUsageValue;
+            console.log('空調仕様試算から年間空調使用電力量を取得:', totalUsageValue);
           }
-          console.log('現状分析試算から年間空調使用電力量を取得し、削減シミュレーションを再計算:', totalAcUsage);
         }
       } else {
-        console.log('現状分析試算データが見つかりません');
+        console.log('空調仕様試算データが見つかりません');
       }
     }
     
