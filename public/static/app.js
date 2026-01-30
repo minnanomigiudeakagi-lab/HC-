@@ -178,76 +178,6 @@ function showMeasurements() {
 // エアコン機器一覧機能
 // ============================================
 
-function showAllAirConditioners() {
-    hideAllSections();
-    document.getElementById('all-airconditioners-list').classList.remove('hidden');
-    loadAllAirConditioners();
-}
-
-async function loadAllAirConditioners() {
-    try {
-        const response = await axios.get('/api/airconditioners/all');
-        const airconditioners = response.data;
-        
-        const tbody = document.getElementById('all-ac-table-body');
-        tbody.innerHTML = '';
-        
-        if (airconditioners.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">登録されているエアコン機器がありません</td></tr>';
-            return;
-        }
-        
-        for (const ac of airconditioners) {
-            // 測定データの有無を確認
-            let measurementStatus = '<span class="text-gray-500">未測定</span>';
-            let hasBefore = false;
-            let hasAfter = false;
-            
-            try {
-                const beforeRes = await axios.get(`/api/measurements/ac/${ac.id}/before`);
-                if (beforeRes.data) hasBefore = true;
-            } catch (e) {
-                // 測定データなし
-            }
-            
-            try {
-                const afterRes = await axios.get(`/api/measurements/ac/${ac.id}/after`);
-                if (afterRes.data) hasAfter = true;
-            } catch (e) {
-                // 測定データなし
-            }
-            
-            if (hasBefore && hasAfter) {
-                measurementStatus = '<span class="text-green-600 font-semibold"><i class="fas fa-check-circle mr-1"></i>交換前・後</span>';
-            } else if (hasBefore) {
-                measurementStatus = '<span class="text-blue-600"><i class="fas fa-check mr-1"></i>交換前のみ</span>';
-            } else if (hasAfter) {
-                measurementStatus = '<span class="text-purple-600"><i class="fas fa-check mr-1"></i>交換後のみ</span>';
-            }
-            
-            const row = `
-                <tr class="hover:bg-gray-50 cursor-pointer">
-                    <td class="px-4 py-3">${ac.customer_name || '-'}</td>
-                    <td class="px-4 py-3">${ac.location || '-'}</td>
-                    <td class="px-4 py-3">${ac.manufacturer || '-'}</td>
-                    <td class="px-4 py-3">${ac.outdoor_unit_model || '-'}</td>
-                    <td class="px-4 py-3">${ac.cooling_capacity || '-'} kW</td>
-                    <td class="px-4 py-3">${ac.heating_capacity || '-'} kW</td>
-                    <td class="px-4 py-3">${measurementStatus}</td>
-                    <td class="px-4 py-3">
-                        <button onclick="showAirConditionerDetail(${ac.id}, ${hasBefore}, ${hasAfter})" class="text-blue-600 hover:text-blue-800">
-                            <i class="fas fa-eye mr-1"></i>詳細
-                        </button>
-                    </td>
-                </tr>
-            `;
-            tbody.innerHTML += row;
-        }
-    } catch (error) {
-        console.error('エアコン機器一覧取得エラー:', error);
-        alert('エアコン機器一覧の取得に失敗しました');
-    }
-}
 
 async function showAirConditionerDetail(acId, hasBefore, hasAfter) {
     try {
@@ -2419,51 +2349,6 @@ async function showMeasurementDetails(acId, type) {
                                 <p class="font-medium">${measurement.natural_refrigerant_type} (${measurement.natural_refrigerant_amount || '-'} kg)</p>
                             </div>
                             ` : ''}
-                        </div>
-                    </div>
-                    ` : ''}
-                    
-                    <!-- 備考 -->
-                    ${measurement.notes ? `
-                    <div class="bg-red-50 p-4 rounded-lg">
-                        <h4 class="text-lg font-semibold mb-3">備考</h4>
-                        <p class="text-gray-700 whitespace-pre-wrap">${measurement.notes}</p>
-                    </div>
-                    ` : ''}
-                </div>
-                
-                <div class="mt-6 flex justify-end">
-                    <button onclick="this.closest('.fixed').remove()" class="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600">
-                        <i class="fas fa-times mr-2"></i>閉じる
-                    </button>
-                </div>
-            </div>
-        `;
-        
-        document.body.appendChild(modal);
-    } catch (error) {
-        console.error('測定データ取得エラー:', error);
-        alert('測定データの取得に失敗しました');
-    }
-}
-                            <div>
-                                <p class="text-sm text-gray-600">吐出圧力（高圧）</p>
-                                <p class="font-medium text-lg">${measurement.discharge_pressure || '-'} MPa</p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- その他測定データ -->
-                    ${measurement.other_data ? `
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <h4 class="text-lg font-semibold mb-3">その他測定データ</h4>
-                        <div class="space-y-2">
-                            ${Object.entries(JSON.parse(measurement.other_data)).map(([key, value]) => `
-                                <div class="flex justify-between">
-                                    <span class="text-sm text-gray-600">${key}:</span>
-                                    <span class="font-medium">${value}</span>
-                                </div>
-                            `).join('')}
                         </div>
                     </div>
                     ` : ''}
