@@ -2275,7 +2275,131 @@ app.get('/report/:id/edit', async (c) => {
             const amount = Math.round(qty * price);
             
             amountInput.value = amount;
+            updateTotals();
         };
+        
+        // 合計金額を更新する関数
+        window.updateTotals = function() {
+            let subtotal = 0;
+            let i = 0;
+            
+            // すべての項目の金額を合計
+            while (document.getElementById(\`itemAmount_\${i}\`)) {
+                const amountInput = document.getElementById(\`itemAmount_\${i}\`);
+                if (amountInput) {
+                    subtotal += parseFloat(amountInput.value) || 0;
+                }
+                i++;
+            }
+            
+            const tax = Math.round(subtotal * 0.1);
+            const total = subtotal + tax;
+            
+            // 表示を更新
+            const displaySubtotal = document.getElementById('displaySubtotal');
+            const tableSubtotal = document.getElementById('tableSubtotal');
+            const finalSubtotal = document.getElementById('finalSubtotal');
+            const finalTax = document.getElementById('finalTax');
+            const finalTotal = document.getElementById('finalTotal');
+            
+            if (displaySubtotal) displaySubtotal.textContent = '¥' + subtotal.toLocaleString();
+            if (tableSubtotal) tableSubtotal.textContent = '¥' + subtotal.toLocaleString();
+            if (finalSubtotal) finalSubtotal.textContent = '¥' + subtotal.toLocaleString();
+            if (finalTax) finalTax.textContent = '¥' + tax.toLocaleString();
+            if (finalTotal) finalTotal.textContent = '¥' + total.toLocaleString();
+        };
+        
+        // 見積項目を追加する関数
+        window.addEstimateItem = function() {
+            const tbody = document.getElementById('estimate-items-tbody');
+            if (!tbody) return;
+            
+            // 現在の項目数を取得
+            const rows = tbody.querySelectorAll('tr[data-item-index]');
+            const newIndex = rows.length;
+            
+            // 合計行の前に新しい行を挿入
+            const totalRow = tbody.querySelector('tr.bg-yellow-100');
+            const newRow = document.createElement('tr');
+            newRow.setAttribute('data-item-index', newIndex);
+            newRow.innerHTML = \`
+                <td class="border border-gray-800 p-2 text-center">\${newIndex + 1}</td>
+                <td class="border border-gray-800 p-2">
+                    <textarea id="itemName_\${newIndex}" rows="2" class="w-full px-2 py-1 border rounded text-xs"></textarea>
+                </td>
+                <td class="border border-gray-800 p-2 text-center">
+                    <input type="text" id="itemQty_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${newIndex})">
+                </td>
+                <td class="border border-gray-800 p-2 text-center">
+                    <input type="text" id="itemUnit_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center">
+                </td>
+                <td class="border border-gray-800 p-2 text-right">
+                    <input type="number" id="itemPrice_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${newIndex})">
+                </td>
+                <td class="border border-gray-800 p-2 text-right font-bold">
+                    <input type="number" id="itemAmount_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right font-bold" min="0" onchange="updateTotals()">
+                </td>
+                <td class="border border-gray-800 p-2 text-center">
+                    <button type="button" onclick="removeEstimateItem(\${newIndex})" class="text-red-600 hover:text-red-800" title="削除">
+                        <i class="fas fa-trash text-xs"></i>
+                    </button>
+                </td>
+            \`;
+            
+            tbody.insertBefore(newRow, totalRow);
+            renumberItems();
+        };
+        
+        // 見積項目を削除する関数
+        window.removeEstimateItem = function(index) {
+            if (!confirm('この項目を削除しますか？')) return;
+            
+            const row = document.querySelector(\`tr[data-item-index="\${index}"]\`);
+            if (row) {
+                row.remove();
+                renumberItems();
+                updateTotals();
+            }
+        };
+        
+        // 項目番号を振り直す関数
+        function renumberItems() {
+            const tbody = document.getElementById('estimate-items-tbody');
+            if (!tbody) return;
+            
+            const rows = tbody.querySelectorAll('tr[data-item-index]');
+            rows.forEach((row, index) => {
+                row.setAttribute('data-item-index', index);
+                const noCell = row.querySelector('td:first-child');
+                if (noCell) noCell.textContent = index + 1;
+                
+                // IDを更新
+                const nameField = row.querySelector('textarea');
+                const qtyField = row.querySelectorAll('input')[0];
+                const unitField = row.querySelectorAll('input')[1];
+                const priceField = row.querySelectorAll('input')[2];
+                const amountField = row.querySelectorAll('input')[3];
+                const deleteBtn = row.querySelector('button');
+                
+                if (nameField) nameField.id = \`itemName_\${index}\`;
+                if (qtyField) {
+                    qtyField.id = \`itemQty_\${index}\`;
+                    qtyField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
+                }
+                if (unitField) unitField.id = \`itemUnit_\${index}\`;
+                if (priceField) {
+                    priceField.id = \`itemPrice_\${index}\`;
+                    priceField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
+                }
+                if (amountField) {
+                    amountField.id = \`itemAmount_\${index}\`;
+                    amountField.setAttribute('onchange', 'updateTotals()');
+                }
+                if (deleteBtn) {
+                    deleteBtn.setAttribute('onclick', \`removeEstimateItem(\${index})\`);
+                }
+            });
+        }
         
         // すべての金額を再計算する関数
         window.calculateAllAmounts = function() {
@@ -2636,6 +2760,7 @@ app.get('/report/:id/edit', async (c) => {
         // 見積書の編集フォーム
         function renderEstimateEditForm() {
             const estimate = reportData.estimate || {};
+            const customer = reportData.customer || {};
             
             // デフォルトの見積項目（PDFに基づく）
             const defaultItems = [
@@ -2652,80 +2777,176 @@ app.get('/report/:id/edit', async (c) => {
             ];
             
             const items = estimate.items || defaultItems;
+            const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0);
+            const tax = Math.round(subtotal * 0.1);
+            const total = subtotal + tax;
             
-            let html = \`
-                <div class="space-y-6">
-                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
-                        <p class="text-sm text-gray-700">
-                            <i class="fas fa-info-circle mr-2"></i>
-                            見積項目はPDFフォーマットに基づいています。単価を入力すると金額が自動計算されます。
-                        </p>
-                    </div>
-                    
-                    <div class="grid grid-cols-2 gap-4 mb-4">
-                        <div>
-                            <label class="block text-sm font-medium mb-2">担当者名</label>
-                            <input type="text" id="estimateContact" value="\${estimate.contact || ''}" class="w-full px-4 py-2 border rounded-lg">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium mb-2">納期</label>
-                            <input type="text" id="estimateDeliveryPeriod" value="\${estimate.deliveryPeriod || ''}" class="w-full px-4 py-2 border rounded-lg">
+            // 現在の日付
+            const today = new Date();
+            const issueDate = \`\${today.getFullYear()}/\${today.getMonth() + 1}/\${today.getDate()}\`;
+            
+            return \`
+                <div class="space-y-6 text-sm">
+                    <div class="text-center border-b-4 border-gray-800 pb-4 mb-6">
+                        <h1 class="text-4xl font-bold mb-4" style="letter-spacing: 0.5em;">御　見　積　書</h1>
+                        <div class="text-right text-base">
+                            <p><span class="font-bold">発行日：</span>\${issueDate}</p>
                         </div>
                     </div>
                     
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">見積項目</h3>
-                        <div id="estimate-items" class="space-y-3">
+                    <div class="mb-6 grid grid-cols-2 gap-8">
+                        <div>
+                            <h2 class="text-2xl font-bold mb-3">\${customer.name || 'スーパー●●店'} <span class="font-bold text-2xl">御中</span></h2>
+                            <div class="space-y-1 text-sm">
+                                <p><span class="font-bold">設置施設：</span>\${customer.facility_name || ''}</p>
+                                <p><span class="font-bold">設置住所：</span>\${customer.address || ''}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="text-sm">
+                            <p class="font-bold text-base mb-2">株式会社HCジャパン</p>
+                            <p>代表取締役　野元 一喜</p>
+                            <p>〒892-0822</p>
+                            <p>鹿児島県鹿児島市泉町4番６</p>
+                            <p class="mt-2">代表番号：099-225-3150</p>
+                            <p class="mt-2">
+                                <span class="font-bold">担当：</span>
+                                <input type="text" id="estimateContact" value="\${estimate.contact || ''}" class="border-b border-gray-400 px-2 py-1 w-48" placeholder="担当者名">
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center my-8 p-6 bg-gray-50 border-4 border-gray-800">
+                        <p class="text-lg mb-2">御見積金額</p>
+                        <p class="text-5xl font-bold text-red-600" id="displaySubtotal">¥\${subtotal.toLocaleString()}</p>
+                        <p class="text-base mt-2">（消費税別途）</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-4 mb-6 text-sm">
+                        <div>
+                            <p class="font-bold mb-1">件名</p>
+                            <input type="text" id="estimateSubject" value="\${estimate.subject || 'ノンフロン　ハイチルガス　施工費用'}" class="w-full px-2 py-1 border rounded">
+                        </div>
+                        <div>
+                            <p class="font-bold mb-1">支払方法</p>
+                            <select id="estimatePaymentMethod" class="w-full px-2 py-1 border rounded mb-2">
+                                <option value="振込" \${(estimate.paymentMethod || '振込') === '振込' ? 'selected' : ''}>振込</option>
+                                <option value="現金" \${estimate.paymentMethod === '現金' ? 'selected' : ''}>現金</option>
+                            </select>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs">割賦販売：</span>
+                                <select id="estimateInstallmentYears" class="px-2 py-1 border rounded text-xs">
+                                    <option value="3" \${(estimate.installmentYears || '3') === '3' ? 'selected' : ''}>3年</option>
+                                    <option value="4" \${estimate.installmentYears === '4' ? 'selected' : ''}>4年</option>
+                                    <option value="5" \${estimate.installmentYears === '5' ? 'selected' : ''}>5年</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="font-bold mb-1">有効期限</p>
+                            <div class="flex items-center gap-1">
+                                <span class="text-xs">本御見積書発行日より</span>
+                                <input type="number" id="estimateValidDays" value="\${estimate.validDays || 15}" class="w-16 px-2 py-1 border rounded text-center" min="1">
+                                <span class="text-xs">日間</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
+                        <div>
+                            <p class="font-bold mb-1">消費税</p>
+                            <p>10%</p>
+                        </div>
+                        <div>
+                            <p class="font-bold mb-1">納期</p>
+                            <input type="date" id="estimateDeliveryDate" value="\${estimate.deliveryDate || ''}" class="px-2 py-1 border rounded">
+                        </div>
+                    </div>
+                    
+                    <p class="font-bold mb-4">下記の通り、お見積り申し上げます。</p>
+                    
+                    <div class="mb-6">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-bold">見積項目</h3>
+                            <button type="button" onclick="addEstimateItem()" class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 text-xs">
+                                <i class="fas fa-plus mr-1"></i>項目を追加
+                            </button>
+                        </div>
+                        <table class="w-full border-collapse border-2 border-gray-800 text-xs">
+                            <thead>
+                                <tr class="bg-gray-200">
+                                    <th class="border border-gray-800 p-2 w-12">No</th>
+                                    <th class="border border-gray-800 p-2">機種名</th>
+                                    <th class="border border-gray-800 p-2 w-24">封入量</th>
+                                    <th class="border border-gray-800 p-2 w-24">室外機台数</th>
+                                    <th class="border border-gray-800 p-2 w-24">単価</th>
+                                    <th class="border border-gray-800 p-2 w-32">金額</th>
+                                    <th class="border border-gray-800 p-2 w-16">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="estimate-items-tbody">
             \`;
             
             items.forEach((item, i) => {
                 html += \`
-                    <div class="p-3 border rounded-lg bg-gray-50">
-                        <div class="grid grid-cols-12 gap-2 items-end text-xs">
-                            <div class="col-span-4">
-                                <label class="block text-xs font-medium mb-1">項目名（機種名）</label>
-                                <textarea id="itemName_\${i}" rows="2" class="w-full px-2 py-1 border rounded text-xs">\${item.name}</textarea>
-                            </div>
-                            <div class="col-span-2">
-                                <label class="block text-xs font-medium mb-1">封入量</label>
-                                <input type="text" id="itemQty_\${i}" value="\${item.quantity || ''}" class="w-full px-2 py-1 border rounded text-xs">
-                            </div>
-                            <div class="col-span-1">
-                                <label class="block text-xs font-medium mb-1">単位</label>
-                                <input type="text" id="itemUnit_\${i}" value="\${item.unit || ''}" class="w-full px-2 py-1 border rounded text-xs">
-                            </div>
-                            <div class="col-span-2">
-                                <label class="block text-xs font-medium mb-1">単価（円）</label>
-                                <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs" min="0" onchange="calculateItemAmount(\${i})">
-                            </div>
-                            <div class="col-span-2">
-                                <label class="block text-xs font-medium mb-1">金額（円）</label>
-                                <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs" min="0">
-                            </div>
-                            <div class="col-span-1 pb-1">
-                                <button type="button" onclick="calculateItemAmount(\${i})" class="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600">計算</button>
-                            </div>
-                        </div>
-                    </div>
+                                <tr data-item-index="\${i}">
+                                    <td class="border border-gray-800 p-2 text-center">\${i + 1}</td>
+                                    <td class="border border-gray-800 p-2">
+                                        <textarea id="itemName_\${i}" rows="2" class="w-full px-2 py-1 border rounded text-xs">\${item.name}</textarea>
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <input type="text" id="itemQty_\${i}" value="\${item.quantity || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${i})">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <input type="text" id="itemUnit_\${i}" value="\${item.unit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-right">
+                                        <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${i})">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-right font-bold">
+                                        <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs text-right font-bold" min="0" onchange="updateTotals()">
+                                    </td>
+                                    <td class="border border-gray-800 p-2 text-center">
+                                        <button type="button" onclick="removeEstimateItem(\${i})" class="text-red-600 hover:text-red-800" title="削除">
+                                            <i class="fas fa-trash text-xs"></i>
+                                        </button>
+                                    </td>
+                                </tr>
                 \`;
             });
             
             html += \`
-                        </div>
-                        
-                        <div class="mt-4">
-                            <button type="button" onclick="calculateAllAmounts()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
-                                <i class="fas fa-calculator mr-2"></i>すべての金額を再計算
-                            </button>
-                            <span class="text-sm text-gray-600 ml-4">
-                                ※封入量と単価から金額を一括計算します
-                            </span>
-                        </div>
+                                <tr class="bg-yellow-100">
+                                    <td colspan="5" class="border border-gray-800 p-2 text-right font-bold">合計</td>
+                                    <td class="border border-gray-800 p-2 text-right font-bold text-base" id="tableSubtotal">¥\${subtotal.toLocaleString()}</td>
+                                    <td class="border border-gray-800 p-2"></td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                     
-                    <div>
-                        <label class="block text-sm font-medium mb-2">備考</label>
-                        <textarea id="estimateNotes" rows="3" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
+                    <div class="text-right">
+                        <table class="ml-auto border-collapse border-2 border-gray-800">
+                            <tbody>
+                                <tr class="bg-gray-100">
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計</td>
+                                    <td class="border border-gray-800 p-3 text-right w-40 font-bold" id="finalSubtotal">¥\${subtotal.toLocaleString()}</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold">消費税(10％)</td>
+                                    <td class="border border-gray-800 p-3 text-right font-bold" id="finalTax">¥\${tax.toLocaleString()}</td>
+                                </tr>
+                                <tr class="bg-yellow-100">
+                                    <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計</td>
+                                    <td class="border border-gray-800 p-3 text-right font-bold text-xl" id="finalTotal">¥\${total.toLocaleString()}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="mt-8">
+                        <label class="block font-bold mb-2">備考</label>
+                        <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
                     </div>
                 </div>
             \`;
@@ -3098,7 +3319,11 @@ app.get('/report/:id/edit', async (c) => {
             data.estimate = {
                 items: items,
                 contact: document.getElementById('estimateContact').value,
-                deliveryPeriod: document.getElementById('estimateDeliveryPeriod').value,
+                subject: document.getElementById('estimateSubject').value,
+                paymentMethod: document.getElementById('estimatePaymentMethod').value,
+                installmentYears: document.getElementById('estimateInstallmentYears').value,
+                validDays: parseInt(document.getElementById('estimateValidDays').value) || 15,
+                deliveryDate: document.getElementById('estimateDeliveryDate').value,
                 notes: document.getElementById('estimateNotes').value
             };
             return data;
@@ -3680,9 +3905,17 @@ function renderEstimate(data: any): string {
   const today = new Date();
   const issueDate = `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`;
   
-  // 有効期限（15日後）
+  // 有効期限
+  const validDays = est.validDays || 15;
   const expireDate = new Date(today);
-  expireDate.setDate(expireDate.getDate() + 15);
+  expireDate.setDate(expireDate.getDate() + validDays);
+  
+  // 納期の表示
+  let deliveryDisplay = est.deliveryDate || '';
+  if (est.deliveryDate) {
+    const deliveryDate = new Date(est.deliveryDate);
+    deliveryDisplay = deliveryDate.toLocaleDateString('ja-JP');
+  }
   
   return `
     <div class="space-y-6 text-sm">
@@ -3695,12 +3928,11 @@ function renderEstimate(data: any): string {
       
       <div class="mb-6 grid grid-cols-2 gap-8">
         <div>
-          <h2 class="text-2xl font-bold mb-3">${customer.name || 'スーパー●●店'}</h2>
+          <h2 class="text-2xl font-bold mb-3">${customer.name || 'スーパー●●店'} <span class="font-bold text-2xl">御中</span></h2>
           <div class="space-y-1 text-sm">
             <p><span class="font-bold">設置施設：</span>${customer.facility_name || ''}</p>
             <p><span class="font-bold">設置住所：</span>${customer.address || ''}</p>
           </div>
-          <p class="text-2xl font-bold mt-4">御中</p>
         </div>
         
         <div class="text-sm">
@@ -3727,11 +3959,11 @@ function renderEstimate(data: any): string {
         <div>
           <p class="font-bold mb-1">支払方法</p>
           <p>${est.paymentMethod || '振込'}</p>
-          <p>${est.installment || '割賦販売（　3年　・　4年　・　5年　）'}</p>
+          <p>割賦販売（${est.installmentYears || '3'}年）</p>
         </div>
         <div>
           <p class="font-bold mb-1">有効期限</p>
-          <p>本御見積書発行日より15日間</p>
+          <p>本御見積書発行日より${validDays}日間</p>
         </div>
       </div>
       
@@ -3742,7 +3974,7 @@ function renderEstimate(data: any): string {
         </div>
         <div>
           <p class="font-bold mb-1">納期</p>
-          <p>${est.deliveryPeriod || ''}</p>
+          <p>${deliveryDisplay}</p>
         </div>
       </div>
       
