@@ -1709,7 +1709,7 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
             totalAdditionalCharge: totalAdditionalCharge.toFixed(1),
             totalCoolingUsage: totalCoolingUsage.toLocaleString(),
             totalHeatingUsage: totalHeatingUsage.toLocaleString(),
-            totalUsage: totalUsage.toLocaleString()
+            totalUsage: annualAcUsage.toLocaleString() // 現状分析試算の年間空調使用電力量を使用
         },
         reductionSimulation: {
             reductionMethod: '①省電力機（インバータ）',
