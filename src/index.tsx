@@ -2019,13 +2019,10 @@ app.get('/report/:id', async (c) => {
         if (currentAnalysisData.currentAnalysis && currentAnalysisData.currentAnalysis.totalAcUsage) {
           const totalAcUsage = currentAnalysisData.currentAnalysis.totalAcUsage;
           if (reportData.specCalculation) {
-            // annualUsageを更新
+            // annualUsageを更新（ヘッダー部分と削減シミュレーション用）
             reportData.specCalculation.annualUsage = totalAcUsage.toLocaleString() + ' kwh';
             
-            // totals.totalUsageも更新（空調使用電力量積算の合計）
-            if (reportData.specCalculation.totals) {
-              reportData.specCalculation.totals.totalUsage = totalAcUsage.toLocaleString();
-            }
+            // 注意：totals.totalUsageは各機器の合計なので更新しない
             
             // 削減シミュレーションの再計算
             const reduction = reportData.specCalculation.reductionSimulation || {};

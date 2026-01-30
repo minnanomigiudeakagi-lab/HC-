@@ -1699,7 +1699,7 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
     const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
     
     return {
-        annualUsage: annualAcUsage.toLocaleString() + ' kwh',
+        annualUsage: annualAcUsage.toLocaleString() + ' kwh', // 現状分析試算から取得（削減シミュレーション用）
         equipments,
         totals: {
             totalCapacityCooling: totalCapacityCooling.toFixed(2),
@@ -1709,7 +1709,7 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
             totalAdditionalCharge: totalAdditionalCharge.toFixed(1),
             totalCoolingUsage: totalCoolingUsage.toLocaleString(),
             totalHeatingUsage: totalHeatingUsage.toLocaleString(),
-            totalUsage: annualAcUsage.toLocaleString() // 現状分析試算の年間空調使用電力量を使用
+            totalUsage: totalUsage.toLocaleString() // 各機器の年間合計の合計
         },
         reductionSimulation: {
             reductionMethod: '①省電力機（インバータ）',
