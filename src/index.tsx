@@ -4176,10 +4176,12 @@ function renderProposalDraft(data: any): string {
   
   // 期待削減効果のデータ（空調仕様試算から取得）
   // ■契約電力
-  // 1年目: ①基本料金（デマンド）の1年目の削減電力と同じ
-  const contractPower1Year = reduction.firstYearReduction || '0 kw';
+  // 計算式: 削減量 ÷ 12
+  // 1年目: ①基本料金（デマンド）の1年目の削減量 ÷ 12
+  const firstYearReductionKw = parseFloat2(reduction.firstYearReduction || '0');
+  const contractPower1Year = (firstYearReductionKw / 12).toFixed(0) + ' kw';
   
-  // 2年目以降: ①基本料金（デマンド）の2年目以降の削減電力 ÷ 12
+  // 2年目以降: ①基本料金（デマンド）の2年目以降の削減量 ÷ 12
   const secondYearReductionKw = parseFloat2(reduction.secondYearOnwardReduction || '0');
   const contractPower2YearOnward = (secondYearReductionKw / 12).toFixed(0) + ' kw';
   
