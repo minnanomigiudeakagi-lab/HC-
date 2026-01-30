@@ -1664,6 +1664,11 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
     });
     
     // 顧客管理と現状分析試算から単価を取得
+    // 現状分析試算から年間空調使用電力量を取得
+    const annualAcUsage = currentAnalysisData && currentAnalysisData.totalAcUsage 
+        ? currentAnalysisData.totalAcUsage 
+        : totalUsage; // フォールバック：エアコンから計算した合計
+    
     // ①省電力機（インバータ）の単価 = 月額基本料金
     const basicRate = parseFloat(customer.monthly_basic_charge) || 0;
     // ②使用電力量削減の単価 = 電力平均単価
@@ -1675,7 +1680,7 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
     
     // 削減量の計算（30%削減を想定）
     const reductionRate = 0.30;
-    const reducedUsage = Math.round(totalUsage * reductionRate);
+    const reducedUsage = Math.round(annualAcUsage * reductionRate);
     
     // 各項目の削減金額を計算
     // ①省電力機の削減金額 = 対象電力 × 削減率 × 基本料金単価
@@ -1688,7 +1693,7 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
     const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
     
     return {
-        annualUsage: totalUsage.toLocaleString() + ' kwh',
+        annualUsage: annualAcUsage.toLocaleString() + ' kwh',
         equipments,
         totals: {
             totalCapacityCooling: totalCapacityCooling.toFixed(2),

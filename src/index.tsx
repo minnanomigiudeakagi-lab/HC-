@@ -2004,6 +2004,30 @@ app.get('/report/:id', async (c) => {
       }
     }
     
+    // 空調仕様試算の場合、最新の現状分析試算を動的に取得
+    if (report.report_type === 'spec_calculation') {
+      const customerId = reportData.customer.id;
+      
+      // 最新の現状分析試算を取得
+      const latestCurrentAnalysis = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'current_analysis').first();
+      
+      if (latestCurrentAnalysis) {
+        const currentAnalysisData = JSON.parse(latestCurrentAnalysis.report_data);
+        // 年間空調使用電力量を更新
+        if (currentAnalysisData.currentAnalysis && currentAnalysisData.currentAnalysis.totalAcUsage) {
+          const totalAcUsage = currentAnalysisData.currentAnalysis.totalAcUsage;
+          if (reportData.specCalculation) {
+            reportData.specCalculation.annualUsage = totalAcUsage.toLocaleString() + ' kwh';
+          }
+          console.log('現状分析試算から年間空調使用電力量を取得:', totalAcUsage);
+        }
+      } else {
+        console.log('現状分析試算データが見つかりません');
+      }
+    }
+    
     // 顧客提案の場合、最新の空調仕様試算を動的に取得
     if (report.report_type === 'customer_proposal') {
       const customerId = reportData.customer.id;
@@ -3220,8 +3244,8 @@ app.get('/report/:id/edit', async (c) => {
                 });
                 
                 alert('帳票を保存しました');
-                window.opener.location.reload(); // 親ウィンドウをリロード
-                window.close();
+                // 表示画面に戻る
+                window.location.href = \`/report/\${reportId}\`;
             } catch (error) {
                 console.error('保存エラー:', error);
                 alert('保存に失敗しました: ' + error.message);
