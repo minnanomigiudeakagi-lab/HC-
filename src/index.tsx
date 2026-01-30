@@ -31,7 +31,7 @@ app.post('/api/auth/login', async (c) => {
 
     // 実際の本番環境では bcrypt で比較
     // 簡易実装として直接比較（本番では要修正）
-    if (password !== 'admin123') {
+    if (user.password_hash !== password) {
       return c.json({ error: 'パスワードが正しくありません' }, 401);
     }
 
