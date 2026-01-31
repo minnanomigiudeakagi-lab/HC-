@@ -2599,7 +2599,7 @@ app.get('/report/:id', async (c) => {
     const reportData = JSON.parse(report.report_data);
     
     // 提案原案の場合、最新の見積書と空調仕様試算を動的に取得
-    if (report.report_type === 'proposal_draft') {
+    if (report.report_type === 'proposal_draft' && reportData.customer && reportData.customer.id) {
       const customerId = reportData.customer.id;
       
       // 最新の見積書を取得
@@ -2623,7 +2623,39 @@ app.get('/report/:id', async (c) => {
       if (latestSpecCalc) {
         const specCalcData = JSON.parse(latestSpecCalc.report_data);
         reportData.specCalculation = specCalcData.specCalculation;
-        console.log('空調仕様試算データを取得しました');
+        console.log('空調仕様試算データを取得しました（提案原案用）');
+        
+        // 削減シミュレーションを再計算（空調仕様試算と同じロジック）
+        const spec = reportData.specCalculation;
+        if (spec && spec.totals) {
+          const reduction = spec.reductionSimulation || {};
+          const totals = spec.totals;
+          const totalUsageValue = parseInt((totals.totalUsage || '0').replace(/,/g, '')) || 0;
+          const reductionRate = 0.30; // 30%削減
+          const reducedUsage = Math.round(totalUsageValue * reductionRate);
+          const powerRate = parseFloat(reportData.customer.power_unit_price) || 30.00;
+          
+          // ①省電力機（インバータ）の削減量と削減金額を再計算
+          const targetCapacity = parseFloat((reduction.targetCapacity || '0').replace(/[^0-9.]/g, '')) || 0;
+          const firstYearMonths = parseFloat((reduction.firstYearMonths || '0').replace(/[^0-9.]/g, '')) || 0;
+          const secondYearMonths = parseFloat((reduction.secondYearOnwardMonths || '12').replace(/[^0-9.]/g, '')) || 12;
+          const reductionRatePercent = parseFloat((reduction.reductionRate || '30').replace(/[^0-9.]/g, '')) || 30;
+          const unitPrice = parseFloat((reduction.unitPrice || reportData.customer.monthly_basic_charge || '1200').replace(/[^0-9.]/g, '')) || 1200;
+          
+          const firstYearReduction = Math.round(targetCapacity * firstYearMonths * (reductionRatePercent / 100));
+          const secondYearReduction = Math.round(targetCapacity * secondYearMonths * (reductionRatePercent / 100));
+          
+          const firstYearAmount = Math.round(firstYearReduction * unitPrice);
+          const secondYearAmount = Math.round(secondYearReduction * unitPrice);
+          
+          reduction.firstYearReduction = firstYearReduction.toLocaleString() + ' kw';
+          reduction.secondYearOnwardReduction = secondYearReduction.toLocaleString() + ' kw';
+          reduction.firstYearAmount = firstYearAmount.toLocaleString() + ' 円';
+          reduction.secondYearOnwardAmount = secondYearAmount.toLocaleString() + ' 円';
+          
+          reportData.specCalculation.reductionSimulation = reduction;
+          console.log('削減シミュレーションを再計算しました（提案原案用）:', reduction);
+        }
       } else if (!reportData.specCalculation) {
         // 空調仕様試算がない場合は、保存されているデータを使用
         console.log('空調仕様試算データが見つかりません。既存データを使用します。');
@@ -2737,7 +2769,7 @@ app.get('/report/:id', async (c) => {
     }
     
     // 顧客提案の場合、最新の空調仕様試算と見積書を動的に取得
-    if (report.report_type === 'customer_proposal') {
+    if (report.report_type === 'customer_proposal' && reportData.customer && reportData.customer.id) {
       const customerId = reportData.customer.id;
       
       // 最新の空調仕様試算を取得
