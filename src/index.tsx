@@ -2550,7 +2550,7 @@ app.get('/report/:id/edit', async (c) => {
             // 開始年月を取得（デフォルトは2024/10）
             const startMonth = ca.startMonth || '2024/10';
             
-            return \`
+            return `
                 <div class="space-y-6">
                     <div>
                         <h3 class="text-lg font-bold mb-4">期間設定</h3>
@@ -2625,8 +2625,8 @@ app.get('/report/:id/edit', async (c) => {
                 <script>
                 // 月別データを初期化
                 setTimeout(() => {
-                    const months = \${JSON.stringify(months)};
-                    const monthlyUsage = \${JSON.stringify(monthlyUsage)};
+                    const months = ${JSON.stringify(ca.months || [])};
+                    const monthlyUsage = ${JSON.stringify(ca.rate2?.monthlyUsage || [])};
                     
                     // ヘッダーを生成
                     const headersRow = document.getElementById('month-headers');
@@ -2641,7 +2641,7 @@ app.get('/report/:id/edit', async (c) => {
                     \`).join('');
                 }, 100);
                 </script>
-            \`;
+            `;
         }
         
         // 見積書の金額を自動計算する関数（グローバルスコープ）
@@ -2907,7 +2907,7 @@ app.get('/report/:id/edit', async (c) => {
                 secondYearOnwardAmount: '1,214,957 円'
             };
             
-            return \`
+            return `
                 <div class="space-y-6">
                     <div>
                         <h3 class="text-lg font-bold mb-4">年間空調使用電力量</h3>
@@ -3100,7 +3100,7 @@ app.get('/report/:id/edit', async (c) => {
                     
                     // 既存機器リストを初期化
                     setTimeout(() => {
-                        const equipments = \${JSON.stringify(equipments)};
+                        const equipments = ${JSON.stringify(spec.equipments || [])};
                         const list = document.getElementById('equipment-list');
                         list.innerHTML = '';
                         equipments.forEach((eq, i) => {
@@ -3139,7 +3139,7 @@ app.get('/report/:id/edit', async (c) => {
                         });
                     }, 100);
                 </script>
-            \`;
+            `;
         }
         
         // 提案原案の編集フォーム
@@ -3151,7 +3151,7 @@ app.get('/report/:id/edit', async (c) => {
             // デフォルト投資金額
             const defaultInvestment = proposal.investmentCost || 10487024;
             
-            return \`
+            return `
                 <div class="space-y-6">
                     <div class="bg-blue-50 p-4 rounded-lg mb-4">
                         <p class="text-sm text-gray-700">
@@ -3187,7 +3187,7 @@ app.get('/report/:id/edit', async (c) => {
                         <textarea id="proposalNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${proposal.notes || ''}</textarea>
                     </div>
                 </div>
-            \`;
+            `;
         }
         
         // 見積書の編集フォーム
@@ -3218,7 +3218,7 @@ app.get('/report/:id/edit', async (c) => {
             const today = new Date();
             const issueDate = \`\${today.getFullYear()}/\${today.getMonth() + 1}/\${today.getDate()}\`;
             
-            let html = \`
+            let html = `
                 <div class="space-y-6 text-sm">
                     <div class="text-center border-b-4 border-gray-800 pb-4 mb-6">
                         <h1 class="text-4xl font-bold mb-4" style="letter-spacing: 0.5em;">御　見　積　書</h1>
@@ -3427,7 +3427,7 @@ app.get('/report/:id/edit', async (c) => {
                         <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
                     </div>
                 </div>
-            \`;
+            `;
             
             return html;
         }
@@ -3435,7 +3435,7 @@ app.get('/report/:id/edit', async (c) => {
         // お客様ご提案の編集フォーム
         function renderCustomerProposalEditForm() {
             const cp = reportData.customerProposal || {};
-            return \`
+            return `
                 <div class="space-y-6">
                     <div class="bg-blue-50 p-4 rounded-lg mb-4">
                         <p class="text-sm text-gray-700">
@@ -3488,7 +3488,7 @@ app.get('/report/:id/edit', async (c) => {
                         </ul>
                     </div>
                 </div>
-            \`;
+            `;
         }
         
         // 帳票を保存
