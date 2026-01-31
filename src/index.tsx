@@ -5,6 +5,428 @@ import type { Bindings, Customer, AirConditioner, Measurement, Quote, Project } 
 import * as calc from './calculations';
 
 const app = new Hono<{ Bindings: Bindings }>();
+// 帳票編集フォームのヘルパー関数
+
+function renderCurrentAnalysisEditForm(reportData: any): string {
+  const ca = reportData.currentAnalysis || {};
+  const months = ca.months || [];
+  const monthlyUsage = ca.rate2?.monthlyUsage || [];
+  const startMonth = ca.startMonth || '2024/10';
+
+  // 月別ヘッダーを生成
+  const monthHeaders = months.map(m => `<th class="border border-gray-300 p-2 text-sm">${m}</th>`).join('');
+  
+  // 月別入力欄を生成
+  const monthInputs = months.map((m, i) => `
+    <td class="border border-gray-300 p-2">
+      <input type="number" id="usage_${i}" value="${monthlyUsage[i] || 60000}" class="w-full px-2 py-1 border rounded text-right">
+    </td>
+  `).join('');
+
+  return `
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold mb-4">期間設定</h3>
+        <div class="grid grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">開始年月（YYYY/MM）</label>
+            <input type="text" id="startMonth" value="${startMonth}" placeholder="2024/10" class="w-full px-4 py-2 border rounded-lg" onchange="updateMonthHeaders()">
+            <p class="text-xs text-gray-500 mt-1">例: 2024/10（以降12ヶ月分を自動生成）</p>
+          </div>
+        </div>
+      </div>
+      
+      <div>
+        <h3 class="text-lg font-bold mb-4">契約情報</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">電力単価（円/kWh）</label>
+            <input type="number" step="0.01" id="powerUnitPrice" value="${ca.powerUnitPrice || 30.0}" class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">契約電力（kW）（顧客管理から取得）</label>
+            <input type="number" step="0.1" id="contractPower" value="${ca.contractPower || 0}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
+            <p class="text-xs text-gray-500 mt-1">※顧客管理の契約電力と同じ値です</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">月額基本料金（円）</label>
+            <input type="number" step="0.01" id="monthlyBasicCharge" value="${ca.monthlyBasicCharge || 0}" class="w-full px-4 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">補正空調割合（%）</label>
+            <input type="number" step="0.1" id="acCorrectionRate" value="${ca.acCorrectionRate || 30.0}" class="w-full px-4 py-2 border rounded-lg">
+            <p class="text-xs text-gray-500 mt-1">最低使用電力量該当月においても空調を使用している割合</p>
+          </div>
+        </div>
+      </div>
+      
+      <div>
+        <h3 class="text-lg font-bold mb-4">月別使用電力量（kWh）</h3>
+        <div class="overflow-x-auto">
+          <table class="min-w-full border-collapse border border-gray-300">
+            <thead>
+              <tr class="bg-gray-100" id="month-headers">
+                ${monthHeaders}
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="usage-inputs">
+                ${monthInputs}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      
+      <div>
+        <h3 class="text-lg font-bold mb-4">CO2・省エネ係数</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">CO2排出係数</label>
+            <input type="number" step="0.0001" id="co2EmissionFactor" value="${ca.co2EmissionFactor || 0.000434}" class="w-full px-4 py-2 border rounded-lg">
+            <p class="text-xs text-gray-500 mt-1">例: 0.000434（九州電力の値）</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">省エネ単価（円/kWh）</label>
+            <input type="number" step="0.01" id="energySavingPrice" value="${ca.energySavingPrice || 0.00}" class="w-full px-4 py-2 border rounded-lg">
+            <p class="text-xs text-gray-500 mt-1">例: 5.00（省エネ金額計算用）</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSpecCalculationEditForm(reportData: any): string {
+  const spec = reportData.specCalculation || {};
+  const equipments = spec.equipments || [];
+  
+  // 機器リストを生成
+  const equipmentList = equipments.map((eq: any, i: number) => `
+    <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="${i}">
+      <div class="flex justify-between items-center mb-4">
+        <h4 class="font-bold">機器 ${i + 1}</h4>
+        <button type="button" onclick="removeEquipment(${i})" class="text-red-600 hover:text-red-800">
+          <i class="fas fa-trash"></i> 削除
+        </button>
+      </div>
+      <div class="grid grid-cols-4 gap-3">
+        <div><label class="block text-xs mb-1">空調場所</label><input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm" value="${eq.location || ''}"></div>
+        <div><label class="block text-xs mb-1">メーカー</label><input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm" value="${eq.manufacturer || ''}"></div>
+        <div><label class="block text-xs mb-1">室外機型番</label><input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm" value="${eq.model || ''}"></div>
+        <div><label class="block text-xs mb-1">冷房定格電力 [kw]</label><input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="${eq.coolingCapacity || 0}"></div>
+        <div><label class="block text-xs mb-1">暖房定格電力 [kw]</label><input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="${eq.heatingCapacity || 0}"></div>
+        <div><label class="block text-xs mb-1">台数</label><input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="${eq.units || 1}"></div>
+        <div><label class="block text-xs mb-1">圧縮機稼働率 [%]</label><input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="${eq.operationRate || '35%'}"></div>
+        <div><label class="block text-xs mb-1">冷媒種類</label><input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="${eq.refrigerant || 'R410A'}"></div>
+        <div><label class="block text-xs mb-1">冷媒封入量 [kg]</label><input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="${eq.refrigerantCharge || 0}"></div>
+        <div><label class="block text-xs mb-1">冷媒追加量 [kg]</label><input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="${eq.additionalCharge || 0}"></div>
+        <div><label class="block text-xs mb-1">冷房 時間/日</label><input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="${eq.coolingHours || 16}"></div>
+        <div><label class="block text-xs mb-1">冷房 日/月</label><input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="${eq.coolingDays || 26}"></div>
+        <div><label class="block text-xs mb-1">冷房 月/年</label><input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="${eq.coolingMonths || 5}"></div>
+        <div><label class="block text-xs mb-1">冷房電力量 [kwh]</label><input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly value="${eq.coolingUsage || '0'}"></div>
+        <div><label class="block text-xs mb-1">暖房 時間/日</label><input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="${eq.heatingHours || 16}"></div>
+        <div><label class="block text-xs mb-1">暖房 日/月</label><input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="${eq.heatingDays || 26}"></div>
+        <div><label class="block text-xs mb-1">暖房 月/年</label><input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="${eq.heatingMonths || 4}"></div>
+        <div><label class="block text-xs mb-1">暖房電力量 [kwh]</label><input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" readonly value="${eq.heatingUsage || '0'}"></div>
+        <div><label class="block text-xs mb-1">年間合計 [kwh]</label><input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" readonly value="${eq.totalUsage || '0'}"></div>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-bold mb-4">年間空調使用電力量</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">年間空調使用電力量（本工事空調対象）</label>
+            <input type="text" id="annualUsage" value="${spec.annualUsage || '360,296 kwh'}" class="w-full px-4 py-2 border rounded-lg">
+          </div>
+        </div>
+      </div>
+      
+      <div>
+        <h3 class="text-lg font-bold mb-4">機器リスト</h3>
+        <div id="equipment-list" class="space-y-4">
+          ${equipmentList}
+        </div>
+        <button type="button" onclick="addEquipment()" class="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+          <i class="fas fa-plus mr-2"></i>機器を追加
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderProposalDraftEditForm(reportData: any): string {
+  const proposal = reportData.proposalDraft || {};
+  const spec = reportData.specCalculation || {};
+  const reduction = spec.reductionSimulation || {};
+  const defaultInvestment = proposal.investmentCost || 10487024;
+
+  return `
+    <div class="space-y-6">
+      <div class="bg-blue-50 p-4 rounded-lg mb-4">
+        <p class="text-sm text-gray-700">
+          <i class="fas fa-info-circle mr-2"></i>
+          削減効果は空調仕様試算のデータから自動生成されます。投資回収期間は導入金額から自動計算されます。
+        </p>
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">導入施工費（円）</label>
+        <input type="number" id="proposalInvestmentCost" value="${defaultInvestment}" class="w-full px-4 py-2 border rounded-lg">
+      </div>
+
+      ${reduction.totalReduction1 ? `
+      <div class="bg-gray-100 p-4 rounded-lg">
+        <h3 class="text-lg font-bold mb-4">削減効果（参照のみ）</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">1年目削減金額</label>
+            <input type="text" value="${reduction.totalReduction1}" class="w-full px-4 py-2 border rounded-lg bg-white" readonly>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">2年目以降削減金額</label>
+            <input type="text" value="${reduction.totalReduction2}" class="w-full px-4 py-2 border rounded-lg bg-white" readonly>
+          </div>
+        </div>
+      </div>
+      ` : ''}
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">備考</label>
+        <textarea id="proposalNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">${proposal.notes || ''}</textarea>
+      </div>
+    </div>
+  `;
+}
+
+function renderEstimateEditForm(reportData: any): string {
+  const estimate = reportData.estimate || {};
+  const customer = reportData.customer || {};
+  
+  // デフォルトの見積項目（PDFに基づく）
+  const defaultItems = [
+    { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '1', unit: '式', unitPrice: 180000, taxRate: 10 },
+    { name: '既存フロンガス回収費', quantity: '319.48', unit: 'kg', unitPrice: 1800, taxRate: 10 },
+    { name: '回収フロンガス破壊費', quantity: '319.48', unit: 'kg', unitPrice: 2000, taxRate: 10 },
+    { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, taxRate: 10 },
+    { name: '回収ボンベ運搬費', quantity: '1', unit: '式', unitPrice: 200000, taxRate: 10 },
+    { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, taxRate: 10 },
+    { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0', unit: 'kg', unitPrice: 40000, taxRate: 10 },
+    { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, taxRate: 10 },
+    { name: '配管内洗浄（窒素ブロー)', quantity: '15', unit: '台', unitPrice: 29667, taxRate: 10 },
+    { name: '現場管理費　　一式\n交通費、諸経費　　一式', quantity: '1', unit: '式', unitPrice: 300000, taxRate: 10 }
+  ];
+  
+  const items = estimate.items || defaultItems;
+  const subtotal = items.reduce((sum: number, item: any) => sum + (item.amount || 0), 0);
+  
+  // 現在の日付
+  const today = new Date();
+  const issueDate = `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`;
+  
+  // 見積項目行を生成
+  const itemRows = items.map((item: any, i: number) => `
+    <tr data-item-index="${i}">
+      <td class="border border-gray-800 p-2 text-center">${i + 1}</td>
+      <td class="border border-gray-800 p-2">
+        <textarea id="itemName_${i}" rows="2" class="w-full px-2 py-1 border rounded">${item.name || ''}</textarea>
+      </td>
+      <td class="border border-gray-800 p-2">
+        <input type="text" id="itemQty_${i}" value="${item.quantity || ''}" class="w-full px-2 py-1 border rounded text-center" onchange="calculateItemAmount(${i})">
+      </td>
+      <td class="border border-gray-800 p-2">
+        <input type="text" id="itemUnit_${i}" value="${item.unit || ''}" placeholder="kg" class="w-full px-2 py-1 border rounded text-center">
+      </td>
+      <td class="border border-gray-800 p-2">
+        <input type="number" id="itemPrice_${i}" value="${item.unitPrice || 0}" min="0" class="w-full px-2 py-1 border rounded text-right" onchange="calculateItemAmount(${i})">
+      </td>
+      <td class="border border-gray-800 p-2">
+        <input type="number" id="itemTaxRate_${i}" value="${item.taxRate || 10}" min="0" max="100" class="w-full px-2 py-1 border rounded text-center" onchange="calculateItemAmount(${i})">
+      </td>
+      <td class="border border-gray-800 p-2">
+        <input type="number" id="itemAmount_${i}" value="${item.amount || 0}" class="w-full px-2 py-1 border rounded text-right font-bold" readonly>
+      </td>
+      <td class="border border-gray-800 p-2 text-center">
+        <button type="button" onclick="removeEstimateItem(${i})" class="text-red-600 hover:text-red-800" title="削除">
+          <i class="fas fa-trash"></i>
+        </button>
+      </td>
+    </tr>
+  `).join('');
+
+  return `
+    <div class="space-y-6 text-sm">
+      <div class="text-right mb-4">
+        <p class="text-lg">発行日: <input type="text" id="estimateIssueDate" value="${issueDate}" class="border-b border-gray-400 px-2 py-1 w-40 text-center"></p>
+      </div>
+      
+      <h2 class="text-4xl font-bold text-center mb-8">御　見　積　書</h2>
+      
+      <div class="mb-6 grid grid-cols-2 gap-8">
+        <div>
+          <h2 class="text-2xl font-bold mb-3">${customer.name || 'スーパー●●店'} <span class="font-bold text-2xl">御中</span></h2>
+          <div class="space-y-1 text-sm">
+            <p><span class="font-bold">設置施設：</span>${customer.facility_name || ''}</p>
+            <p><span class="font-bold">設置住所：</span>${customer.address || ''}</p>
+          </div>
+        </div>
+        
+        <div class="text-sm">
+          <p class="font-bold text-base mb-2">株式会社HCジャパン</p>
+          <p>代表取締役　野元 一喜</p>
+          <p>〒892-0822</p>
+          <p>鹿児島県鹿児島市泉町4番６</p>
+          <p class="mt-2">代表番号：099-225-3150</p>
+          <p class="mt-2">
+            <span class="font-bold">担当：</span>
+            <input type="text" id="estimateContact" value="${estimate.contact || ''}" class="border-b border-gray-400 px-2 py-1 w-48" placeholder="担当者名">
+          </p>
+        </div>
+      </div>
+      
+      <div class="text-center my-8 p-6 bg-gray-50 border-4 border-gray-800">
+        <p class="text-lg mb-2">御見積金額</p>
+        <p class="text-5xl font-bold text-red-600" id="displaySubtotal">¥${subtotal.toLocaleString()}</p>
+        <p class="text-base mt-2">（消費税別途）</p>
+      </div>
+      
+      <div class="grid grid-cols-3 gap-4 mb-6 text-sm">
+        <div>
+          <p class="font-bold mb-1">件名</p>
+          <input type="text" id="estimateSubject" value="${estimate.subject || 'ノンフロン　ハイチルガス　施工費用'}" class="w-full px-2 py-1 border rounded">
+        </div>
+        <div>
+          <p class="font-bold mb-1">支払方法</p>
+          <select id="estimatePaymentMethod" class="w-full px-2 py-1 border rounded mb-2">
+            <option value="振込" ${(estimate.paymentMethod || '振込') === '振込' ? 'selected' : ''}>振込</option>
+            <option value="現金" ${estimate.paymentMethod === '現金' ? 'selected' : ''}>現金</option>
+          </select>
+          <div class="flex items-center gap-2">
+            <span class="text-xs">割賦販売：</span>
+            <select id="estimateInstallmentYears" class="px-2 py-1 border rounded text-xs">
+              <option value="3" ${(estimate.installmentYears || '3') === '3' ? 'selected' : ''}>3年</option>
+              <option value="4" ${estimate.installmentYears === '4' ? 'selected' : ''}>4年</option>
+              <option value="5" ${estimate.installmentYears === '5' ? 'selected' : ''}>5年</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <p class="font-bold mb-1">有効期限</p>
+          <div class="flex items-center gap-1">
+            <span class="text-xs">本御見積書発行日より</span>
+            <input type="number" id="estimateValidDays" value="${estimate.validDays || 15}" class="w-16 px-2 py-1 border rounded text-center" min="1">
+            <span class="text-xs">日間</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
+        <div>
+          <p class="font-bold mb-1">納入場所</p>
+          <input type="text" id="estimateDeliveryLocation" value="${estimate.deliveryLocation || ''}" placeholder="上記住所" class="w-full px-2 py-1 border rounded">
+        </div>
+        <div>
+          <p class="font-bold mb-1">納期</p>
+          <input type="text" id="estimateDeliveryDate" value="${estimate.deliveryDate || ''}" placeholder="受注後、ご相談" class="w-full px-2 py-1 border rounded">
+        </div>
+      </div>
+      
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse border-2 border-gray-800 text-sm">
+          <thead>
+            <tr class="bg-gray-200">
+              <th class="border border-gray-800 p-2 w-12">No.</th>
+              <th class="border border-gray-800 p-2">品名</th>
+              <th class="border border-gray-800 p-2 w-20">数量</th>
+              <th class="border border-gray-800 p-2 w-16">単位</th>
+              <th class="border border-gray-800 p-2 w-24">単価（円）</th>
+              <th class="border border-gray-800 p-2 w-16">税率%</th>
+              <th class="border border-gray-800 p-2 w-28">金額（円）</th>
+              <th class="border border-gray-800 p-2 w-16">削除</th>
+            </tr>
+          </thead>
+          <tbody id="estimate-items-tbody">
+            ${itemRows}
+            <tr class="bg-yellow-100">
+              <td colspan="6" class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計（税込）</td>
+              <td class="border border-gray-800 p-3 text-right font-bold text-xl" id="tableSubtotal">¥${subtotal.toLocaleString()}</td>
+              <td class="border border-gray-800 p-2 text-center">
+                <button type="button" onclick="addEstimateItem()" class="text-green-600 hover:text-green-800" title="追加">
+                  <i class="fas fa-plus"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      
+      <div class="mt-8 p-4 bg-gray-50 border-2 border-gray-400">
+        <label class="block font-bold mb-2">【特記事項】</label>
+        <textarea id="estimateSpecialNotes" rows="6" class="w-full px-4 py-2 border rounded-lg text-xs">${estimate.specialNotes || '上記金額は税込価格です。\n\n見積有効期限: 発行日より' + (estimate.validDays || 15) + '日間\n\n支払条件: 工事完了後、請求書発行月末締め翌月末払い\n\n納期: 受注後、ご相談\n\n※見積内容に関するご質問は、担当者までお気軽にお問い合わせください。'}</textarea>
+      </div>
+      
+      <div class="mt-8">
+        <label class="block font-bold mb-2">備考（内部メモ）</label>
+        <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">${estimate.notes || ''}</textarea>
+      </div>
+    </div>
+  `;
+}
+
+function renderCustomerProposalEditForm(reportData: any): string {
+  const cp = reportData.customerProposal || {};
+  
+  return `
+    <div class="space-y-6">
+      <div class="bg-blue-50 p-4 rounded-lg mb-4">
+        <p class="text-sm text-gray-700">
+          <i class="fas fa-info-circle mr-2"></i>
+          このフォームで編集できる項目は限られています。データの大部分は空調仕様試算と見積書から自動生成されます。
+        </p>
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">施設名称</label>
+        <input type="text" id="facilityName" value="${cp.facilityName || ''}" class="w-full px-4 py-2 border rounded-lg">
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">住所</label>
+        <input type="text" id="address" value="${cp.address || ''}" class="w-full px-4 py-2 border rounded-lg">
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">CO2排出係数</label>
+        <input type="number" step="0.0001" id="co2Factor" value="${cp.co2Factor || 0.000434}" class="w-full px-4 py-2 border rounded-lg">
+      </div>
+      
+      <div>
+        <label class="block text-sm font-medium mb-2">備考</label>
+        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg" placeholder="本資料は効果を保証するものではございません。">${cp.notes || '本資料は効果を保証するものではございません。'}</textarea>
+      </div>
+      
+      <div class="text-sm text-gray-600 p-4 bg-gray-50 rounded">
+        <p class="font-semibold mb-2">自動計算される項目:</p>
+        <ul class="list-disc pl-5 space-y-1">
+          <li>A 空調機台数 = 空調使用電力量積算の合計行の台数</li>
+          <li>C 年間空調使用電力量 = 空調仕様試算の年間空調使用電力量</li>
+          <li>D 現在の年間CO2排出量 = C × CO2排出係数</li>
+          <li>E 換算係数 = CO2排出係数と同じ</li>
+          <li>基本電力量削減 = ①省電力機（インバータ）の2年目以降削減量</li>
+          <li>年間電力量削減 = ②使用電力量削減の削減量</li>
+          <li>年間基本料金削減 = ①省電力機（インバータ）の2年目以降削減金額</li>
+          <li>年間使用量削減 = ②+③+④の2年目以降削減金額の合計</li>
+          <li>年間CO2の削減量 = 年間電力量削減 × CO2排出係数</li>
+          <li>投資回収 = 見積書金額 ÷ （年間電気削減料金合計 + 年間点検費用）</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
 
 // CORS設定
 app.use('/api/*', cors());
@@ -2407,7 +2829,6 @@ app.get('/report/:id', async (c) => {
   }
 });
 
-// 帳票編集ページ
 app.get('/report/:id/edit', async (c) => {
   try {
     const id = c.req.param('id');
@@ -2418,6 +2839,28 @@ app.get('/report/:id/edit', async (c) => {
     }
     
     const reportData = JSON.parse(report.report_data);
+    
+    // 帳票タイプに応じてフォームHTMLを生成
+    let formHTML = '';
+    switch(report.report_type) {
+      case 'current_analysis':
+        formHTML = renderCurrentAnalysisEditForm(reportData);
+        break;
+      case 'spec_calculation':
+        formHTML = renderSpecCalculationEditForm(reportData);
+        break;
+      case 'proposal_draft':
+        formHTML = renderProposalDraftEditForm(reportData);
+        break;
+      case 'estimate':
+        formHTML = renderEstimateEditForm(reportData);
+        break;
+      case 'customer_proposal':
+        formHTML = renderCustomerProposalEditForm(reportData);
+        break;
+      default:
+        formHTML = '<p>不明な帳票タイプです</p>';
+    }
     
     return c.html(`
 <!DOCTYPE html>
@@ -2440,14 +2883,14 @@ app.get('/report/:id/edit', async (c) => {
                     <button onclick="saveReport()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
                         <i class="fas fa-save mr-2"></i>保存
                     </button>
-                    <button onclick="window.close()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                    <button onclick="window.location.href='/report/${id}'" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
                         <i class="fas fa-times mr-2"></i>キャンセル
                     </button>
                 </div>
             </div>
             
             <div id="edit-form" class="bg-white rounded-lg shadow p-6">
-                <!-- 編集フォームはJavaScriptで動的に生成 -->
+                ${formHTML}
             </div>
         </div>
     </div>
@@ -2458,14 +2901,11 @@ app.get('/report/:id/edit', async (c) => {
         const reportType = '${report.report_type}';
         const reportData = ${JSON.stringify(reportData)};
         
-        // ページ読み込み時に編集フォームを生成
-        document.addEventListener('DOMContentLoaded', () => {
-            renderEditForm();
-        });
-        
-        // 空調仕様試算用のグローバル関数
+        // 機器追加機能（空調仕様試算用）
         window.addEquipment = function() {
             const list = document.getElementById('equipment-list');
+            if (!list) return;
+            
             const index = list.children.length;
             const html = \`
                 <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${index}">
@@ -2503,6 +2943,8 @@ app.get('/report/:id/edit', async (c) => {
         
         window.removeEquipment = function(index) {
             const list = document.getElementById('equipment-list');
+            if (!list) return;
+            
             const items = Array.from(list.children);
             if (items.length > 1) {
                 items[index].remove();
@@ -2516,135 +2958,53 @@ app.get('/report/:id/edit', async (c) => {
             }
         };
         
-        // 編集フォームを描画
-        function renderEditForm() {
-            const container = document.getElementById('edit-form');
-            
-            switch(reportType) {
-                case 'current_analysis':
-                    container.innerHTML = renderCurrentAnalysisEditForm();
-                    break;
-                case 'spec_calculation':
-                    container.innerHTML = renderSpecCalculationEditForm();
-                    break;
-                case 'proposal_draft':
-                    container.innerHTML = renderProposalDraftEditForm();
-                    break;
-                case 'estimate':
-                    container.innerHTML = renderEstimateEditForm();
-                    break;
-                case 'customer_proposal':
-                    container.innerHTML = renderCustomerProposalEditForm();
-                    break;
-                default:
-                    container.innerHTML = '<p>不明な帳票タイプです</p>';
+        // 月ヘッダー更新機能（現状分析試算用）
+        window.updateMonthHeaders = function() {
+            const startMonth = document.getElementById('startMonth').value;
+            if (!/^\\d{4}\\/\\d{1,2}$/.test(startMonth)) {
+                alert('年月の形式が正しくありません。YYYY/MM の形式で入力してください（例: 2024/10）');
+                return;
             }
-        }
-        
-        // 現状分析試算の編集フォーム
-        function renderCurrentAnalysisEditForm() {
-            const ca = reportData.currentAnalysis || {};
-            const months = ca.months || [];
-            const monthlyUsage = ca.rate2?.monthlyUsage || [];
             
-            // 開始年月を取得（デフォルトは2024/10）
-            const startMonth = ca.startMonth || '2024/10';
+            const [yearStr, monthStr] = startMonth.split('/');
+            let year = parseInt(yearStr);
+            let month = parseInt(monthStr);
             
-            return `
-                <div class="space-y-6">
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">期間設定</h3>
-                        <div class="grid grid-cols-3 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">開始年月（YYYY/MM）</label>
-                                <input type="text" id="startMonth" value="\${startMonth}" placeholder="2024/10" class="w-full px-4 py-2 border rounded-lg" onchange="updateMonthHeaders()">
-                                <p class="text-xs text-gray-500 mt-1">例: 2024/10（以降12ヶ月分を自動生成）</p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">契約情報</h3>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">電力単価（円/kWh）</label>
-                                <input type="number" step="0.01" id="powerUnitPrice" value="\${ca.powerUnitPrice || 30.0}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">契約電力（kW）（顧客管理から取得）</label>
-                                <input type="number" step="0.1" id="contractPower" value="\${ca.contractPower || 0}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                                <p class="text-xs text-gray-500 mt-1">※顧客管理の契約電力と同じ値です</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">月額基本料金（円）</label>
-                                <input type="number" step="0.01" id="monthlyBasicCharge" value="\${ca.monthlyBasicCharge || 0}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">補正空調割合（%）</label>
-                                <input type="number" step="0.1" id="acCorrectionRate" value="\${ca.acCorrectionRate || 30.0}" class="w-full px-4 py-2 border rounded-lg">
-                                <p class="text-xs text-gray-500 mt-1">最低使用電力量該当月においても空調を使用している割合</p>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">月別使用電力量（kWh）</h3>
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full border-collapse border border-gray-300">
-                                <thead>
-                                    <tr class="bg-gray-100" id="month-headers">
-                                        <!-- 月ヘッダーはJavaScriptで生成 -->
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr id="usage-inputs">
-                                        <!-- 入力欄はJavaScriptで生成 -->
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">CO2・省エネ係数</h3>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">CO2削減量の係数（t-CO2/kWh）</label>
-                                <input type="number" step="0.0001" id="co2Factor" value="\${ca.co2Factor || 0.00}" class="w-full px-4 py-2 border rounded-lg">
-                                <p class="text-xs text-gray-500 mt-1">例: 0.0005（空調使用電力量にこの係数を掛けてCO2削減量を計算）</p>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">省エネ削減の単価（円/kWh）</label>
-                                <input type="number" step="0.01" id="energySavingPrice" value="\${ca.energySavingPrice || 0.00}" class="w-full px-4 py-2 border rounded-lg">
-                                <p class="text-xs text-gray-500 mt-1">例: 5.00（空調使用電力量にこの単価を掛けて省エネ削減金額を計算）</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <script>
-                // 月別データを初期化
-                setTimeout(() => {
-                    const months = ${JSON.stringify(ca.months || [])};
-                    const monthlyUsage = ${JSON.stringify(ca.rate2?.monthlyUsage || [])};
-                    
-                    // ヘッダーを生成
-                    const headersRow = document.getElementById('month-headers');
-                    headersRow.innerHTML = months.map(m => \`<th class="border border-gray-300 p-2 text-sm">\${m}</th>\`).join('');
-                    
-                    // 入力欄を生成
-                    const inputsRow = document.getElementById('usage-inputs');
-                    inputsRow.innerHTML = months.map((m, i) => \`
-                        <td class="border border-gray-300 p-2">
-                            <input type="number" id="usage_\${i}" value="\${monthlyUsage[i] || 60000}" class="w-full px-2 py-1 border rounded text-right">
-                        </td>
-                    \`).join('');
-                }, 100);
-                </script>
-            `;
-        }
+            const newMonths = [];
+            for (let i = 0; i < 12; i++) {
+                newMonths.push(\`\${year}/\${month}\`);
+                month++;
+                if (month > 12) {
+                    month = 1;
+                    year++;
+                }
+            }
+            
+            // 既存の値を保持
+            const existingValues = [];
+            for (let i = 0; i < 12; i++) {
+                const input = document.getElementById(\`usage_\${i}\`);
+                existingValues.push(input ? input.value : '60000');
+            }
+            
+            // ヘッダーを更新
+            const headersRow = document.getElementById('month-headers');
+            if (headersRow) {
+                headersRow.innerHTML = newMonths.map(m => \`<th class="border border-gray-300 p-2 text-sm">\${m}</th>\`).join('');
+            }
+            
+            // 入力欄を更新
+            const inputsRow = document.getElementById('usage-inputs');
+            if (inputsRow) {
+                inputsRow.innerHTML = newMonths.map((m, i) => \`
+                    <td class="border border-gray-300 p-2">
+                        <input type="number" id="usage_\${i}" value="\${existingValues[i]}" class="w-full px-2 py-1 border rounded text-right">
+                    </td>
+                \`).join('');
+            }
+        };
         
-        // 見積書の金額を自動計算する関数（グローバルスコープ）
+        // 見積項目の金額計算（見積書用）
         window.calculateItemAmount = function(index) {
             const qtyInput = document.getElementById(\`itemQty_\${index}\`);
             const priceInput = document.getElementById(\`itemPrice_\${index}\`);
@@ -2671,824 +3031,89 @@ app.get('/report/:id/edit', async (c) => {
             updateTotals();
         };
         
-        // 合計金額を更新する関数
         window.updateTotals = function() {
-            let totalInclTax = 0;  // 税込合計
-            let totalExclTax = 0;  // 税抜合計
-            let totalTax = 0;      // 消費税合計
+            let totalInclTax = 0;
             let i = 0;
             
-            // すべての項目の金額を合計
             while (document.getElementById(\`itemName_\${i}\`)) {
-                const qtyInput = document.getElementById(\`itemQty_\${i}\`);
-                const priceInput = document.getElementById(\`itemPrice_\${i}\`);
-                const taxRateInput = document.getElementById(\`itemTaxRate_\${i}\`);
                 const amountInput = document.getElementById(\`itemAmount_\${i}\`);
-                
-                if (qtyInput && priceInput && taxRateInput && amountInput) {
-                    // 個数から数値を抽出
-                    const qtyStr = qtyInput.value || '1';
-                    const qtyMatch = qtyStr.match(/([0-9]+\\.?[0-9]*)/);
-                    const qty = qtyMatch ? parseFloat(qtyMatch[1]) : 1;
-                    
-                    const price = parseFloat(priceInput.value) || 0;
-                    const taxRate = parseFloat(taxRateInput.value) || 10;
-                    
-                    // 税抜金額
-                    const exclTax = qty * price;
-                    
-                    // 税額
-                    const tax = Math.round(exclTax * taxRate / 100);
-                    
-                    // 税込金額
-                    const inclTax = parseFloat(amountInput.value) || 0;
-                    
-                    totalExclTax += exclTax;
-                    totalTax += tax;
-                    totalInclTax += inclTax;
+                if (amountInput) {
+                    totalInclTax += parseFloat(amountInput.value) || 0;
                 }
                 i++;
             }
             
-            // 表示を更新
             const displaySubtotal = document.getElementById('displaySubtotal');
             const tableSubtotal = document.getElementById('tableSubtotal');
-            const finalSubtotalExclTax = document.getElementById('finalSubtotalExclTax');
-            const finalTax = document.getElementById('finalTax');
-            const finalTotal = document.getElementById('finalTotal');
             
-            if (displaySubtotal) displaySubtotal.textContent = '¥' + Math.round(totalExclTax).toLocaleString();
-            if (tableSubtotal) tableSubtotal.textContent = '¥' + totalInclTax.toLocaleString();
-            if (finalSubtotalExclTax) finalSubtotalExclTax.textContent = '¥' + Math.round(totalExclTax).toLocaleString();
-            if (finalTax) finalTax.textContent = '¥' + totalTax.toLocaleString();
-            if (finalTotal) finalTotal.textContent = '¥' + totalInclTax.toLocaleString();
+            if (displaySubtotal) {
+                displaySubtotal.textContent = \`¥\${totalInclTax.toLocaleString()}\`;
+            }
+            if (tableSubtotal) {
+                tableSubtotal.textContent = \`¥\${totalInclTax.toLocaleString()}\`;
+            }
         };
         
-        // 見積項目を追加する関数
         window.addEstimateItem = function() {
             const tbody = document.getElementById('estimate-items-tbody');
             if (!tbody) return;
             
-            // 現在の項目数を取得
-            const rows = tbody.querySelectorAll('tr[data-item-index]');
-            const newIndex = rows.length;
+            const totalRow = tbody.querySelector('.bg-yellow-100');
+            const newIndex = tbody.children.length - 1;
             
-            // 合計行の前に新しい行を挿入
-            const totalRow = tbody.querySelector('tr.bg-yellow-100');
             const newRow = document.createElement('tr');
-            newRow.setAttribute('data-item-index', newIndex);
+            newRow.dataset.itemIndex = newIndex;
             newRow.innerHTML = \`
                 <td class="border border-gray-800 p-2 text-center">\${newIndex + 1}</td>
                 <td class="border border-gray-800 p-2">
-                    <textarea id="itemName_\${newIndex}" rows="2" class="w-full px-2 py-1 border rounded text-xs"></textarea>
+                    <textarea id="itemName_\${newIndex}" rows="2" class="w-full px-2 py-1 border rounded"></textarea>
                 </td>
-                <td class="border border-gray-800 p-2 text-center">
-                    <input type="text" id="itemQty_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${newIndex})">
+                <td class="border border-gray-800 p-2">
+                    <input type="text" id="itemQty_\${newIndex}" value="1" class="w-full px-2 py-1 border rounded text-center" onchange="calculateItemAmount(\${newIndex})">
                 </td>
-                <td class="border border-gray-800 p-2 text-center">
-                    <input type="text" id="itemUnit_\${newIndex}" value="" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
+                <td class="border border-gray-800 p-2">
+                    <input type="text" id="itemUnit_\${newIndex}" placeholder="kg" class="w-full px-2 py-1 border rounded text-center">
                 </td>
-                <td class="border border-gray-800 p-2 text-right">
-                    <input type="number" id="itemPrice_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${newIndex})">
+                <td class="border border-gray-800 p-2">
+                    <input type="number" id="itemPrice_\${newIndex}" value="0" min="0" class="w-full px-2 py-1 border rounded text-right" onchange="calculateItemAmount(\${newIndex})">
                 </td>
-                <td class="border border-gray-800 p-2 text-center">
-                    <input type="number" id="itemTaxRate_\${newIndex}" value="10" class="w-full px-2 py-1 border rounded text-xs text-center" min="0" max="100" onchange="calculateItemAmount(\${newIndex})">
+                <td class="border border-gray-800 p-2">
+                    <input type="number" id="itemTaxRate_\${newIndex}" value="10" min="0" max="100" class="w-full px-2 py-1 border rounded text-center" onchange="calculateItemAmount(\${newIndex})">
                 </td>
-                <td class="border border-gray-800 p-2 text-right font-bold">
-                    <input type="number" id="itemAmount_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-xs text-right font-bold bg-gray-100" readonly>
+                <td class="border border-gray-800 p-2">
+                    <input type="number" id="itemAmount_\${newIndex}" value="0" class="w-full px-2 py-1 border rounded text-right font-bold" readonly>
                 </td>
                 <td class="border border-gray-800 p-2 text-center">
                     <button type="button" onclick="removeEstimateItem(\${newIndex})" class="text-red-600 hover:text-red-800" title="削除">
-                        <i class="fas fa-trash text-xs"></i>
+                        <i class="fas fa-trash"></i>
                     </button>
                 </td>
             \`;
-            
             tbody.insertBefore(newRow, totalRow);
             renumberItems();
         };
         
-        // 見積項目を削除する関数
         window.removeEstimateItem = function(index) {
-            if (!confirm('この項目を削除しますか？')) return;
-            
-            const row = document.querySelector(\`tr[data-item-index="\${index}"]\`);
-            if (row) {
-                row.remove();
-                renumberItems();
-                updateTotals();
+            if (confirm('この項目を削除しますか？')) {
+                const row = document.querySelector(\`tr[data-item-index="\${index}"]\`);
+                if (row) {
+                    row.remove();
+                    renumberItems();
+                    updateTotals();
+                }
             }
         };
         
-        // 項目番号を振り直す関数
         function renumberItems() {
             const tbody = document.getElementById('estimate-items-tbody');
             if (!tbody) return;
             
-            const rows = tbody.querySelectorAll('tr[data-item-index]');
+            const rows = tbody.querySelectorAll('tr:not(.bg-yellow-100)');
             rows.forEach((row, index) => {
-                row.setAttribute('data-item-index', index);
-                const noCell = row.querySelector('td:first-child');
-                if (noCell) noCell.textContent = index + 1;
-                
-                // IDを更新
-                const nameField = row.querySelector('textarea');
-                const qtyField = row.querySelectorAll('input')[0];
-                const unitField = row.querySelectorAll('input')[1];
-                const priceField = row.querySelectorAll('input')[2];
-                const taxRateField = row.querySelectorAll('input')[3];
-                const amountField = row.querySelectorAll('input')[4];
-                const deleteBtn = row.querySelector('button');
-                
-                if (nameField) nameField.id = \`itemName_\${index}\`;
-                if (qtyField) {
-                    qtyField.id = \`itemQty_\${index}\`;
-                    qtyField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
-                }
-                if (unitField) unitField.id = \`itemUnit_\${index}\`;
-                if (priceField) {
-                    priceField.id = \`itemPrice_\${index}\`;
-                    priceField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
-                }
-                if (taxRateField) {
-                    taxRateField.id = \`itemTaxRate_\${index}\`;
-                    taxRateField.setAttribute('onchange', \`calculateItemAmount(\${index})\`);
-                }
-                if (amountField) {
-                    amountField.id = \`itemAmount_\${index}\`;
-                }
-                if (deleteBtn) {
-                    deleteBtn.setAttribute('onclick', \`removeEstimateItem(\${index})\`);
-                }
+                row.dataset.itemIndex = index;
+                const firstCell = row.querySelector('td:first-child');
+                if (firstCell) firstCell.textContent = index + 1;
             });
-        }
-        
-        // すべての金額を再計算する関数
-        window.calculateAllAmounts = function() {
-            let i = 0;
-            while (document.getElementById(\`itemName_\${i}\`)) {
-                calculateItemAmount(i);
-                i++;
-            }
-        };
-        
-        // 月ヘッダーを更新する関数
-        function updateMonthHeaders() {
-            const startMonthInput = document.getElementById('startMonth').value;
-            const match = startMonthInput.match(/^(\\d{4})\\/(\\d{1,2})$/);
-            
-            if (!match) {
-                alert('年月の形式が正しくありません。YYYY/MM の形式で入力してください（例: 2024/10）');
-                return;
-            }
-            
-            let year = parseInt(match[1]);
-            let month = parseInt(match[2]);
-            
-            if (month < 1 || month > 12) {
-                alert('月は1〜12の範囲で入力してください');
-                return;
-            }
-            
-            // 12ヶ月分の年月を生成
-            const newMonths = [];
-            for (let i = 0; i < 12; i++) {
-                newMonths.push(\`\${year}/\${month}\`);
-                month++;
-                if (month > 12) {
-                    month = 1;
-                    year++;
-                }
-            }
-            
-            // ヘッダーを更新
-            const headersRow = document.getElementById('month-headers');
-            headersRow.innerHTML = newMonths.map(m => \`<th class="border border-gray-300 p-2 text-sm">\${m}</th>\`).join('');
-            
-            // 入力欄を更新（既存の値は保持）
-            const inputsRow = document.getElementById('usage-inputs');
-            const existingValues = [];
-            for (let i = 0; i < 12; i++) {
-                const input = document.getElementById(\`usage_\${i}\`);
-                existingValues.push(input ? input.value : '60000');
-            }
-            
-            inputsRow.innerHTML = newMonths.map((m, i) => \`
-                <td class="border border-gray-300 p-2">
-                    <input type="number" id="usage_\${i}" value="\${existingValues[i]}" class="w-full px-2 py-1 border rounded text-right">
-                </td>
-            \`).join('');
-        }
-        
-        // 空調仕様試算の編集フォーム
-        function renderSpecCalculationEditForm() {
-            const spec = reportData.specCalculation || {};
-            const equipments = spec.equipments || [];
-            const totals = spec.totals || {
-                totalCapacityCooling: 0,
-                totalCapacityHeating: 0,
-                totalUnits: 0,
-                totalRefrigerantCharge: 0,
-                totalAdditionalCharge: 0,
-                totalCoolingUsage: 0,
-                totalHeatingUsage: 0,
-                totalUsage: 0
-            };
-            const reductionSim = spec.reductionSimulation || {
-                reductionMethod: '①省電力機（インバータ）',
-                targetCapacity: '281kw',
-                firstYearMonths: '0 ヶ月',
-                secondYearOnwardMonths: '12 ヶ月',
-                reductionRate: '30 %',
-                firstYearReduction: '0 kw',
-                secondYearOnwardReduction: '1,012 kw',
-                unitPrice: '1,200.00 円',
-                firstYearAmount: '0 円',
-                secondYearOnwardAmount: '1,214,957 円'
-            };
-            
-            return `
-                <div class="space-y-6">
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">年間空調使用電力量</h3>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">年間空調使用電力量（本工事空調対象）</label>
-                                <input type="text" id="annualUsage" value="\${spec.annualUsage || '360,296 kwh'}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">空調使用電力量積算</h3>
-                        <p class="text-sm text-gray-600 mb-4">各エアコン機器の仕様と年間使用電力量を入力してください。</p>
-                        <div id="equipment-list" class="space-y-4">
-                            <!-- 機器リストはJavaScriptで生成 -->
-                        </div>
-                        <button type="button" onclick="addEquipment()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
-                            <i class="fas fa-plus mr-2"></i>機器を追加
-                        </button>
-                    </div>
-                    
-                    <div>
-                        <h3 class="text-lg font-bold mb-4">削減シミュレーション</h3>
-                        
-                        <h4 class="text-md font-bold mb-3">①省電力機（インバータ）</h4>
-                        <div class="grid grid-cols-3 gap-4 mb-6">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減方法</label>
-                                <input type="text" id="reductionMethod" value="\${reductionSim.reductionMethod}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">対象電力</label>
-                                <input type="text" id="targetCapacity" value="\${reductionSim.targetCapacity}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減率</label>
-                                <input type="text" id="reductionRate" value="\${reductionSim.reductionRate}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">1年目 期間</label>
-                                <input type="text" id="firstYearMonths" value="\${reductionSim.firstYearMonths}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">1年目 削減電力</label>
-                                <input type="text" id="firstYearReduction" value="\${reductionSim.firstYearReduction}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">1年目 削減金額</label>
-                                <input type="text" id="firstYearAmount" value="\${reductionSim.firstYearAmount}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">2年目以降 期間</label>
-                                <input type="text" id="secondYearOnwardMonths" value="\${reductionSim.secondYearOnwardMonths}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">2年目以降 削減電力</label>
-                                <input type="text" id="secondYearOnwardReduction" value="\${reductionSim.secondYearOnwardReduction}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">2年目以降 削減金額</label>
-                                <input type="text" id="secondYearOnwardAmount" value="\${reductionSim.secondYearOnwardAmount}" class="w-full px-4 py-2 border rounded-lg">
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">単価 [円]（顧客管理の月額基本料金）</label>
-                                <input type="text" id="unitPrice" value="\${reductionSim.unitPrice}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                        </div>
-                        
-                        <h4 class="text-md font-bold mb-3">②使用電力量削減</h4>
-                        <div class="grid grid-cols-3 gap-4 mb-6">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
-                                <input type="text" id="reducedUsage" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">単価 [円]（顧客管理の電力平均単価）</label>
-                                <input type="text" id="powerUnitPrice" value="\${reductionSim.powerUnitPrice || '30.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
-                                <input type="text" id="powerReductionAmount2" value="\${reductionSim.powerReductionAmount2 || '3,242,663 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                        </div>
-                        
-                        <h4 class="text-md font-bold mb-3">③CO2削減金額</h4>
-                        <p class="text-sm text-gray-600 mb-3">計算式: 削減電力量 × CO2削減量の係数/単価</p>
-                        <div class="grid grid-cols-3 gap-4 mb-6">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
-                                <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">係数 [円]（現状分析試算のCO2削減量の係数/単価）</label>
-                                <input type="text" id="co2UnitPrice" value="\${reductionSim.co2UnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
-                                <input type="text" id="co2ReductionAmount2" value="\${reductionSim.co2ReductionAmount2 || '0 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                        </div>
-                        
-                        <h4 class="text-md font-bold mb-3">④省エネ削減金額</h4>
-                        <p class="text-sm text-gray-600 mb-3">計算式: 削減電力量 × 省エネ削減の係数/単価</p>
-                        <div class="grid grid-cols-3 gap-4 mb-6">
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減電力量 [kwh]</label>
-                                <input type="text" value="\${reductionSim.reducedUsage || '108,089 kwh'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">係数 [円]（現状分析試算の省エネ削減の係数/単価）</label>
-                                <input type="text" id="energySavingUnitPrice" value="\${reductionSim.energySavingUnitPrice || '0.00 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium mb-2">削減金額（2年目以降）</label>
-                                <input type="text" id="energySavingReductionAmount2" value="\${reductionSim.energySavingReductionAmount2 || '0 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100" readonly>
-                            </div>
-                        </div>
-                        
-                        <div class="bg-blue-50 p-4 rounded-lg">
-                            <div class="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-sm font-bold mb-2">合計（1年目）</label>
-                                    <input type="text" id="totalReduction1" value="\${reductionSim.totalReduction1 || '3,242,663 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100 font-bold" readonly>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-bold mb-2">合計（2年目以降）</label>
-                                    <input type="text" id="totalReduction2" value="\${reductionSim.totalReduction2 || '4,457,620 円'}" class="w-full px-4 py-2 border rounded-lg bg-gray-100 font-bold" readonly>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <script>
-                    function calculatePowerReduction() {
-                        const targetCapacityStr = document.getElementById('targetCapacity').value;
-                        const reductionRateStr = document.getElementById('reductionRate').value;
-                        const firstYearMonthsStr = document.getElementById('firstYearMonths').value;
-                        const secondYearMonthsStr = document.getElementById('secondYearOnwardMonths').value;
-                        const unitPriceStr = document.getElementById('unitPrice').value;
-                        
-                        const targetCapacity = parseFloat(targetCapacityStr.replace(/[^0-9.]/g, '')) || 0;
-                        const reductionRate = parseFloat(reductionRateStr.replace(/[^0-9.]/g, '')) / 100 || 0;
-                        const firstYearMonths = parseFloat(firstYearMonthsStr.replace(/[^0-9.]/g, '')) || 0;
-                        const secondYearMonths = parseFloat(secondYearMonthsStr.replace(/[^0-9.]/g, '')) || 0;
-                        const unitPrice = parseFloat(unitPriceStr.replace(/[^0-9.]/g, '')) || 0;
-                        
-                        // 計算式: 削減量 = 対象電力 × 何か月 × 削減率
-                        const firstYearReduction = Math.round(targetCapacity * firstYearMonths * reductionRate);
-                        const secondYearReduction = Math.round(targetCapacity * secondYearMonths * reductionRate);
-                        
-                        const firstYearAmount = Math.round(firstYearReduction * unitPrice);
-                        const secondYearAmount = Math.round(secondYearReduction * unitPrice);
-                        
-                        document.getElementById('firstYearReduction').value = firstYearReduction.toLocaleString() + ' kw';
-                        document.getElementById('secondYearOnwardReduction').value = secondYearReduction.toLocaleString() + ' kw';
-                        document.getElementById('firstYearAmount').value = firstYearAmount.toLocaleString() + ' 円';
-                        document.getElementById('secondYearOnwardAmount').value = secondYearAmount.toLocaleString() + ' 円';
-                        
-                        updateTotalReduction();
-                    }
-                    
-                    function updateTotalReduction() {
-                        const firstYearAmountStr = document.getElementById('firstYearAmount').value;
-                        const secondYearAmountStr = document.getElementById('secondYearOnwardAmount').value;
-                        const powerReductionAmount2Str = document.getElementById('powerReductionAmount2').value;
-                        const co2ReductionAmount2Str = document.getElementById('co2ReductionAmount2').value;
-                        const energySavingAmount2Str = document.getElementById('energySavingReductionAmount2').value;
-                        
-                        const firstYearAmount = parseInt(firstYearAmountStr.replace(/[^0-9]/g, '')) || 0;
-                        const secondYearAmount = parseInt(secondYearAmountStr.replace(/[^0-9]/g, '')) || 0;
-                        const powerAmount2 = parseInt(powerReductionAmount2Str.replace(/[^0-9]/g, '')) || 0;
-                        const co2Amount2 = parseInt(co2ReductionAmount2Str.replace(/[^0-9]/g, '')) || 0;
-                        const energyAmount2 = parseInt(energySavingAmount2Str.replace(/[^0-9]/g, '')) || 0;
-                        
-                        const total1 = firstYearAmount + powerAmount2 + co2Amount2 + energyAmount2;
-                        const total2 = secondYearAmount + powerAmount2 + co2Amount2 + energyAmount2;
-                        
-                        document.getElementById('totalReduction1').value = total1.toLocaleString() + ' 円';
-                        document.getElementById('totalReduction2').value = total2.toLocaleString() + ' 円';
-                    }
-                    
-                    setTimeout(() => {
-                        ['targetCapacity', 'reductionRate', 'firstYearMonths', 'secondYearOnwardMonths'].forEach(fieldId => {
-                            const element = document.getElementById(fieldId);
-                            if (element) element.addEventListener('input', calculatePowerReduction);
-                        });
-                    }, 100);
-                    
-                    // 既存機器リストを初期化
-                    setTimeout(() => {
-                        const equipments = ${JSON.stringify(spec.equipments || [])};
-                        const list = document.getElementById('equipment-list');
-                        list.innerHTML = '';
-                        equipments.forEach((eq, i) => {
-                            const html = \`
-                                <div class="border border-gray-300 rounded-lg p-4 bg-gray-50" data-index="\${i}">
-                                    <div class="flex justify-between items-center mb-4">
-                                        <h4 class="font-bold">機器 \${i + 1}</h4>
-                                        <button type="button" onclick="removeEquipment(\${i})" class="text-red-600 hover:text-red-800">
-                                            <i class="fas fa-trash"></i> 削除
-                                        </button>
-                                    </div>
-                                    <div class="grid grid-cols-4 gap-3">
-                                        <div><label class="block text-xs mb-1">空調場所</label><input type="text" class="eq-location w-full px-2 py-1 border rounded text-sm" value="\${eq.location || ''}"></div>
-                                        <div><label class="block text-xs mb-1">メーカー</label><input type="text" class="eq-manufacturer w-full px-2 py-1 border rounded text-sm" value="\${eq.manufacturer || ''}"></div>
-                                        <div><label class="block text-xs mb-1">室外機型番</label><input type="text" class="eq-model w-full px-2 py-1 border rounded text-sm" value="\${eq.model || ''}"></div>
-                                        <div><label class="block text-xs mb-1">冷房定格電力 [kw]</label><input type="number" step="0.01" class="eq-cooling-capacity w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingCapacity || 0}"></div>
-                                        <div><label class="block text-xs mb-1">暖房定格電力 [kw]</label><input type="number" step="0.01" class="eq-heating-capacity w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingCapacity || 0}"></div>
-                                        <div><label class="block text-xs mb-1">台数</label><input type="number" class="eq-units w-full px-2 py-1 border rounded text-sm" value="\${eq.units || 1}"></div>
-                                        <div><label class="block text-xs mb-1">圧縮機稼働率 [%]</label><input type="text" class="eq-operation-rate w-full px-2 py-1 border rounded text-sm" value="\${eq.operationRate || '35%'}"></div>
-                                        <div><label class="block text-xs mb-1">冷媒種類</label><input type="text" class="eq-refrigerant w-full px-2 py-1 border rounded text-sm" value="\${eq.refrigerant || 'R410A'}"></div>
-                                        <div><label class="block text-xs mb-1">冷媒封入量 [kg]</label><input type="number" step="0.1" class="eq-refrigerant-charge w-full px-2 py-1 border rounded text-sm" value="\${eq.refrigerantCharge || 0}"></div>
-                                        <div><label class="block text-xs mb-1">冷媒追加量 [kg]</label><input type="number" step="0.1" class="eq-additional-charge w-full px-2 py-1 border rounded text-sm" value="\${eq.additionalCharge || 0}"></div>
-                                        <div><label class="block text-xs mb-1">冷房 時間/日</label><input type="number" class="eq-cooling-hours w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingHours || 16}"></div>
-                                        <div><label class="block text-xs mb-1">冷房 日/月</label><input type="number" class="eq-cooling-days w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingDays || 26}"></div>
-                                        <div><label class="block text-xs mb-1">冷房 月/年</label><input type="number" class="eq-cooling-months w-full px-2 py-1 border rounded text-sm" value="\${eq.coolingMonths || 5}"></div>
-                                        <div><label class="block text-xs mb-1">冷房電力量 [kwh]</label><input type="text" class="eq-cooling-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" value="\${eq.coolingUsage || '0'}" readonly></div>
-                                        <div><label class="block text-xs mb-1">暖房 時間/日</label><input type="number" class="eq-heating-hours w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingHours || 16}"></div>
-                                        <div><label class="block text-xs mb-1">暖房 日/月</label><input type="number" class="eq-heating-days w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingDays || 26}"></div>
-                                        <div><label class="block text-xs mb-1">暖房 月/年</label><input type="number" class="eq-heating-months w-full px-2 py-1 border rounded text-sm" value="\${eq.heatingMonths || 4}"></div>
-                                        <div><label class="block text-xs mb-1">暖房電力量 [kwh]</label><input type="text" class="eq-heating-usage w-full px-2 py-1 border rounded text-sm bg-gray-100" value="\${eq.heatingUsage || '0'}" readonly></div>
-                                        <div><label class="block text-xs mb-1">年間合計 [kwh]</label><input type="text" class="eq-total-usage w-full px-2 py-1 border rounded text-sm bg-gray-100 font-bold" value="\${eq.totalUsage || '0'}" readonly></div>
-                                    </div>
-                                </div>
-                            \`;
-                            list.insertAdjacentHTML('beforeend', html);
-                        });
-                    }, 100);
-                </script>
-            `;
-        }
-        
-        // 提案原案の編集フォーム
-        function renderProposalDraftEditForm() {
-            const proposal = reportData.proposalDraft || {};
-            const spec = reportData.specCalculation || {};
-            const reduction = spec.reductionSimulation || {};
-            
-            // デフォルト投資金額
-            const defaultInvestment = proposal.investmentCost || 10487024;
-            
-            return `
-                <div class="space-y-6">
-                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
-                        <p class="text-sm text-gray-700">
-                            <i class="fas fa-info-circle mr-2"></i>
-                            削減効果は空調仕様試算のデータから自動生成されます。投資回収期間は導入金額から自動計算されます。
-                        </p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">導入施工費（円）</label>
-                        <input type="number" id="investmentCost" value="\${defaultInvestment}" class="w-full px-4 py-2 border rounded-lg" min="0" step="1">
-                        <p class="text-xs text-gray-500 mt-1">※この金額で投資回収期間が自動計算されます</p>
-                    </div>
-                    
-                    ${reduction.totalReduction1 ? `
-                    <div class="bg-gray-50 p-4 rounded-lg border">
-                        <h3 class="font-bold mb-3 text-sm">削減効果（参照のみ）</h3>
-                        <div class="grid grid-cols-2 gap-4 text-sm">
-                            <div>
-                                <label class="block text-xs text-gray-600">1年目削減金額</label>
-                                <input type="text" value="\${reduction.totalReduction1}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs text-gray-600">2年目以降削減金額</label>
-                                <input type="text" value="\${reduction.totalReduction2}" readonly class="w-full px-3 py-2 border rounded bg-gray-100 text-sm">
-                            </div>
-                        </div>
-                    </div>
-                    ` : ''}
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">備考</label>
-                        <textarea id="proposalNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${proposal.notes || ''}</textarea>
-                    </div>
-                </div>
-            `;
-        }
-        
-        // 見積書の編集フォーム
-        function renderEstimateEditForm() {
-            const estimate = reportData.estimate || {};
-            const customer = reportData.customer || {};
-            
-            // デフォルトの見積項目（PDFに基づく）
-            const defaultItems = [
-                { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '1', unit: '式', unitPrice: 180000, taxRate: 10 },
-                { name: '既存フロンガス回収費', quantity: '319.48', unit: 'kg', unitPrice: 1800, taxRate: 10 },
-                { name: '回収フロンガス破壊費', quantity: '319.48', unit: 'kg', unitPrice: 2000, taxRate: 10 },
-                { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, taxRate: 10 },
-                { name: '回収ボンベ運搬費', quantity: '1', unit: '式', unitPrice: 200000, taxRate: 10 },
-                { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, taxRate: 10 },
-                { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0', unit: 'kg', unitPrice: 40000, taxRate: 10 },
-                { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, taxRate: 10 },
-                { name: '配管内洗浄（窒素ブロー)', quantity: '15', unit: '台', unitPrice: 29667, taxRate: 10 },
-                { name: '現場管理費　　一式\\n交通費、諸経費　　一式', quantity: '1', unit: '式', unitPrice: 300000, taxRate: 10 }
-            ];
-            
-            const items = estimate.items || defaultItems;
-            const subtotal = items.reduce((sum, item) => sum + (item.amount || 0), 0);
-            const tax = Math.round(subtotal * 0.1);
-            const total = subtotal + tax;
-            
-            // 現在の日付
-            const today = new Date();
-            const issueDate = \`\${today.getFullYear()}/\${today.getMonth() + 1}/\${today.getDate()}\`;
-            
-            let html = `
-                <div class="space-y-6 text-sm">
-                    <div class="text-center border-b-4 border-gray-800 pb-4 mb-6">
-                        <h1 class="text-4xl font-bold mb-4" style="letter-spacing: 0.5em;">御　見　積　書</h1>
-                        <div class="text-right text-base">
-                            <p><span class="font-bold">発行日：</span>\${issueDate}</p>
-                        </div>
-                    </div>
-                    
-                    <div class="mb-6 grid grid-cols-2 gap-8">
-                        <div>
-                            <h2 class="text-2xl font-bold mb-3">\${customer.name || 'スーパー●●店'} <span class="font-bold text-2xl">御中</span></h2>
-                            <div class="space-y-1 text-sm">
-                                <p><span class="font-bold">設置施設：</span>\${customer.facility_name || ''}</p>
-                                <p><span class="font-bold">設置住所：</span>\${customer.address || ''}</p>
-                            </div>
-                        </div>
-                        
-                        <div class="text-sm">
-                            <p class="font-bold text-base mb-2">株式会社HCジャパン</p>
-                            <p>代表取締役　野元 一喜</p>
-                            <p>〒892-0822</p>
-                            <p>鹿児島県鹿児島市泉町4番６</p>
-                            <p class="mt-2">代表番号：099-225-3150</p>
-                            <p class="mt-2">
-                                <span class="font-bold">担当：</span>
-                                <input type="text" id="estimateContact" value="\${estimate.contact || ''}" class="border-b border-gray-400 px-2 py-1 w-48" placeholder="担当者名">
-                            </p>
-                        </div>
-                    </div>
-                    
-                    <div class="text-center my-8 p-6 bg-gray-50 border-4 border-gray-800">
-                        <p class="text-lg mb-2">御見積金額</p>
-                        <p class="text-5xl font-bold text-red-600" id="displaySubtotal">¥\${subtotal.toLocaleString()}</p>
-                        <p class="text-base mt-2">（消費税別途）</p>
-                    </div>
-                    
-                    <div class="grid grid-cols-3 gap-4 mb-6 text-sm">
-                        <div>
-                            <p class="font-bold mb-1">件名</p>
-                            <input type="text" id="estimateSubject" value="\${estimate.subject || 'ノンフロン　ハイチルガス　施工費用'}" class="w-full px-2 py-1 border rounded">
-                        </div>
-                        <div>
-                            <p class="font-bold mb-1">支払方法</p>
-                            <select id="estimatePaymentMethod" class="w-full px-2 py-1 border rounded mb-2">
-                                <option value="振込" \${(estimate.paymentMethod || '振込') === '振込' ? 'selected' : ''}>振込</option>
-                                <option value="現金" \${estimate.paymentMethod === '現金' ? 'selected' : ''}>現金</option>
-                            </select>
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs">割賦販売：</span>
-                                <select id="estimateInstallmentYears" class="px-2 py-1 border rounded text-xs">
-                                    <option value="3" \${(estimate.installmentYears || '3') === '3' ? 'selected' : ''}>3年</option>
-                                    <option value="4" \${estimate.installmentYears === '4' ? 'selected' : ''}>4年</option>
-                                    <option value="5" \${estimate.installmentYears === '5' ? 'selected' : ''}>5年</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <p class="font-bold mb-1">有効期限</p>
-                            <div class="flex items-center gap-1">
-                                <span class="text-xs">本御見積書発行日より</span>
-                                <input type="number" id="estimateValidDays" value="\${estimate.validDays || 15}" class="w-16 px-2 py-1 border rounded text-center" min="1">
-                                <span class="text-xs">日間</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
-                        <div>
-                            <p class="font-bold mb-1">消費税</p>
-                            <p>10%</p>
-                        </div>
-                        <div>
-                            <p class="font-bold mb-1">納期</p>
-                            <input type="date" id="estimateDeliveryDate" value="\${estimate.deliveryDate || ''}" class="px-2 py-1 border rounded">
-                        </div>
-                    </div>
-                    
-                    <p class="font-bold mb-4">下記の通り、お見積り申し上げます。</p>
-                    
-                    <div class="mb-6">
-                        <div class="flex justify-between items-center mb-2">
-                            <h3 class="font-bold">見積項目</h3>
-                            <button type="button" onclick="addEstimateItem()" class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 text-xs">
-                                <i class="fas fa-plus mr-1"></i>項目を追加
-                            </button>
-                        </div>
-                        <table class="w-full border-collapse border-2 border-gray-800 text-xs">
-                            <thead>
-                                <tr class="bg-gray-200">
-                                    <th class="border border-gray-800 p-2 w-12">No</th>
-                                    <th class="border border-gray-800 p-2">機種名</th>
-                                    <th class="border border-gray-800 p-2 w-20">個数</th>
-                                    <th class="border border-gray-800 p-2 w-16">単位</th>
-                                    <th class="border border-gray-800 p-2 w-24">単価</th>
-                                    <th class="border border-gray-800 p-2 w-16">税率</th>
-                                    <th class="border border-gray-800 p-2 w-32">金額<br/>(税込)</th>
-                                    <th class="border border-gray-800 p-2 w-16">操作</th>
-                                </tr>
-                            </thead>
-                            <tbody id="estimate-items-tbody">
-            \`;
-            
-            items.forEach((item, i) => {
-                html += \`
-                                <tr data-item-index="\${i}">
-                                    <td class="border border-gray-800 p-2 text-center">\${i + 1}</td>
-                                    <td class="border border-gray-800 p-2">
-                                        <textarea id="itemName_\${i}" rows="2" class="w-full px-2 py-1 border rounded text-xs">\${item.name}</textarea>
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <input type="text" id="itemQty_\${i}" value="\${item.quantity || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" onchange="calculateItemAmount(\${i})">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <input type="text" id="itemUnit_\${i}" value="\${item.unit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-right">
-                                        <input type="number" id="itemPrice_\${i}" value="\${item.unitPrice || 0}" class="w-full px-2 py-1 border rounded text-xs text-right" min="0" onchange="calculateItemAmount(\${i})">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <input type="number" id="itemTaxRate_\${i}" value="\${item.taxRate !== undefined ? item.taxRate : 10}" class="w-full px-2 py-1 border rounded text-xs text-center" min="0" max="100" onchange="calculateItemAmount(\${i})">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-right font-bold">
-                                        <input type="number" id="itemAmount_\${i}" value="\${item.amount || 0}" class="w-full px-2 py-1 border rounded text-xs text-right font-bold bg-gray-100" readonly>
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <button type="button" onclick="removeEstimateItem(\${i})" class="text-red-600 hover:text-red-800" title="削除">
-                                            <i class="fas fa-trash text-xs"></i>
-                                        </button>
-                                    </td>
-                                </tr>
-                \`;
-            });
-            
-            html += \`
-                                <tr class="bg-yellow-100">
-                                    <td colspan="6" class="border border-gray-800 p-2 text-right font-bold">合計（税込）</td>
-                                    <td class="border border-gray-800 p-2 text-right font-bold text-base" id="tableSubtotal">¥\${subtotal.toLocaleString()}</td>
-                                    <td class="border border-gray-800 p-2"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    
-                    <div class="mb-6">
-                        <p class="font-bold mb-2">&lt;その他&gt;</p>
-                        <table class="w-full border-collapse border-2 border-gray-800 text-xs">
-                            <thead>
-                                <tr class="bg-gray-200">
-                                    <th class="border border-gray-800 p-2 w-12">No</th>
-                                    <th class="border border-gray-800 p-2">機種名</th>
-                                    <th class="border border-gray-800 p-2 w-20">個数</th>
-                                    <th class="border border-gray-800 p-2 w-16">単位</th>
-                                    <th class="border border-gray-800 p-2 w-24">単価</th>
-                                    <th class="border border-gray-800 p-2 w-32">金額</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td class="border border-gray-800 p-2 text-center">1</td>
-                                    <td class="border border-gray-800 p-2">
-                                        <input type="text" id="otherItemName" value="\${estimate.otherItemName || '追加配管封入量'}" class="w-full px-2 py-1 border rounded text-xs">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <input type="text" id="otherItemQty" value="\${estimate.otherItemQty || ''}" class="w-full px-2 py-1 border rounded text-xs text-center">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-center">
-                                        <input type="text" id="otherItemUnit" value="\${estimate.otherItemUnit || ''}" class="w-full px-2 py-1 border rounded text-xs text-center" placeholder="kg">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-right">
-                                        <input type="text" id="otherItemPrice" value="\${estimate.otherItemPrice || ''}" class="w-full px-2 py-1 border rounded text-xs text-right">
-                                    </td>
-                                    <td class="border border-gray-800 p-2 text-right">
-                                        <input type="text" id="otherItemAmount" value="\${estimate.otherItemAmount || ''}" class="w-full px-2 py-1 border rounded text-xs text-right">
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    
-                    <div class="text-right">
-                        <table class="ml-auto border-collapse border-2 border-gray-800">
-                            <tbody>
-                                <tr class="bg-gray-100">
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold">本体小計（税抜）</td>
-                                    <td class="border border-gray-800 p-3 text-right w-40 font-bold" id="finalSubtotalExclTax">¥0</td>
-                                </tr>
-                                <tr>
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold">消費税</td>
-                                    <td class="border border-gray-800 p-3 text-right font-bold" id="finalTax">¥0</td>
-                                </tr>
-                                <tr class="bg-yellow-100">
-                                    <td class="border border-gray-800 p-3 pr-8 font-bold text-lg">合計（税込）</td>
-                                    <td class="border border-gray-800 p-3 text-right font-bold text-xl" id="finalTotal">¥\${subtotal.toLocaleString()}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    
-                    <div class="mt-8 p-4 bg-gray-50 border-2 border-gray-400">
-                        <label class="block font-bold mb-2">【特記事項】</label>
-                        <textarea id="estimateSpecialNotes" rows="6" class="w-full px-4 py-2 border rounded-lg text-xs">\${estimate.specialNotes || '上記金額は税込価格です。\\n\\n見積有効期限: 発行日より' + (estimate.validDays || 15) + '日間\\n\\n支払条件: 工事完了後、請求書発行月末締め翌月末払い\\n\\n納期: 受注後、ご相談\\n\\n※見積内容に関するご質問は、担当者までお気軽にお問い合わせください。'}</textarea>
-                    </div>
-                    
-                    <div class="mt-8">
-                        <label class="block font-bold mb-2">備考（内部メモ）</label>
-                        <textarea id="estimateNotes" rows="4" class="w-full px-4 py-2 border rounded-lg">\${estimate.notes || ''}</textarea>
-                    </div>
-                </div>
-            `;
-            
-            return html;
-        }
-        
-        // お客様ご提案の編集フォーム
-        function renderCustomerProposalEditForm() {
-            const cp = reportData.customerProposal || {};
-            return `
-                <div class="space-y-6">
-                    <div class="bg-blue-50 p-4 rounded-lg mb-4">
-                        <p class="text-sm text-gray-700">
-                            <i class="fas fa-info-circle mr-2"></i>
-                            お客様ご提案のデータは空調仕様試算と見積書から自動生成されます。以下の項目のみ編集可能です。
-                        </p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">ご提案有効期限</label>
-                        <input type="text" id="validUntilDate" class="w-full px-4 py-2 border rounded-lg" placeholder="例: 発行日より1か月間" value="\${cp.validUntilDate || '発行日より1か月間'}">
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">B 法定点検対象機（台）</label>
-                        <input type="number" id="legalInspectionUnits" class="w-full px-4 py-2 border rounded-lg" value="\${cp.legalInspectionUnits || ''}">
-                        <p class="text-xs text-gray-500 mt-1">空白の場合、空調機台数の約73%が自動計算されます</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">CO2排出係数（t-co2/kwh）</label>
-                        <input type="number" step="0.00001" id="co2Factor" class="w-full px-4 py-2 border rounded-lg" value="\${cp.co2Factor || 0.00048}">
-                        <p class="text-xs text-gray-500 mt-1">電力会社により異なります（デフォルト: 0.00048）</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">年間点検費用（1台あたり）</label>
-                        <input type="number" id="annualInspectionFeePerUnit" class="w-full px-4 py-2 border rounded-lg" value="\${cp.annualInspectionFeePerUnit || 20000}">
-                        <p class="text-xs text-gray-500 mt-1">フロン排出抑制法の点検費用（デフォルト: 20,000円/台）</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium mb-2">備考</label>
-                        <textarea id="proposalNotes" rows="3" class="w-full px-4 py-2 border rounded-lg" placeholder="本資料は効果を保証するものではございません。">\${cp.notes || '本資料は効果を保証するものではございません。'}</textarea>
-                    </div>
-                    
-                    <div class="text-sm text-gray-600 p-4 bg-gray-50 rounded">
-                        <p class="font-semibold mb-2">自動計算される項目:</p>
-                        <ul class="list-disc pl-5 space-y-1">
-                            <li>A 空調機台数 = 空調使用電力量積算の合計行の台数</li>
-                            <li>C 年間空調使用電力量 = 空調仕様試算の年間空調使用電力量</li>
-                            <li>D 現在の年間CO2排出量 = C × CO2排出係数</li>
-                            <li>E 換算係数 = CO2排出係数と同じ</li>
-                            <li>基本電力量削減 = ①省電力機（インバータ）の2年目以降削減量</li>
-                            <li>年間電力量削減 = ②使用電力量削減の削減量</li>
-                            <li>年間基本料金削減 = ①省電力機（インバータ）の2年目以降削減金額</li>
-                            <li>年間使用量削減 = ②+③+④の2年目以降削減金額の合計</li>
-                            <li>年間CO2の削減量 = 年間電力量削減 × CO2排出係数</li>
-                            <li>投資回収 = 見積書金額 ÷ （年間電気削減料金合計 + 年間点検費用）</li>
-                        </ul>
-                    </div>
-                </div>
-            `;
         }
         
         // 帳票を保存
@@ -3519,7 +3144,6 @@ app.get('/report/:id/edit', async (c) => {
                 });
                 
                 alert('帳票を保存しました');
-                // 表示画面に戻る
                 window.location.href = \`/report/\${reportId}\`;
             } catch (error) {
                 console.error('保存エラー:', error);
@@ -3530,72 +3154,33 @@ app.get('/report/:id/edit', async (c) => {
         // 現状分析データを保存
         function saveCurrentAnalysisData() {
             const data = {...reportData};
-            const ca = data.currentAnalysis;
             
-            // 開始年月を取得
-            const startMonthInput = document.getElementById('startMonth').value;
-            const match = startMonthInput.match(/^(\\d{4})\\/(\\d{1,2})$/);
-            
-            if (!match) {
-                alert('年月の形式が正しくありません。YYYY/MM の形式で入力してください（例: 2024/10）');
-                throw new Error('Invalid start month format');
+            const startMonth = document.getElementById('startMonth').value;
+            if (!/^(\\d{4})\\/(\\d{1,2})$/.test(startMonth)) {
+                alert('年月の形式が正しくありません');
+                return data;
             }
             
-            let year = parseInt(match[1]);
-            let month = parseInt(match[2]);
-            
-            if (month < 1 || month > 12) {
-                alert('月は1〜12の範囲で入力してください');
-                throw new Error('Invalid month range');
-            }
-            
-            // 開始年月を保存
-            ca.startMonth = startMonthInput;
-            
-            // 12ヶ月分の年月を生成
-            const newMonths = [];
-            for (let i = 0; i < 12; i++) {
-                newMonths.push(\`\${year}/\${month}\`);
-                month++;
-                if (month > 12) {
-                    month = 1;
-                    year++;
-                }
-            }
-            ca.months = newMonths;
-            
-            ca.powerUnitPrice = parseFloat(document.getElementById('powerUnitPrice').value);
-            ca.contractPower = parseFloat(document.getElementById('contractPower').value);
-            ca.monthlyBasicCharge = parseFloat(document.getElementById('monthlyBasicCharge').value);
-            ca.acCorrectionRate = parseFloat(document.getElementById('acCorrectionRate').value);
-            ca.co2Factor = parseFloat(document.getElementById('co2Factor').value);
-            ca.energySavingPrice = parseFloat(document.getElementById('energySavingPrice').value);
-            
-            // 月別使用電力量を更新
             const monthlyUsage = [];
             for (let i = 0; i < 12; i++) {
-                monthlyUsage.push(parseFloat(document.getElementById(\`usage_\${i}\`).value) || 0);
+                const input = document.getElementById(\`usage_\${i}\`);
+                monthlyUsage.push(parseFloat(input ? input.value : 0) || 0);
             }
-            ca.rate2.monthlyUsage = monthlyUsage;
-            ca.totalMonthlyUsage = monthlyUsage;
             
-            // 再計算
-            const totalUsage = monthlyUsage.reduce((sum, val) => sum + val, 0);
-            const minUsage = Math.min(...monthlyUsage);
-            const nonAcUsage = minUsage * (1 - ca.acCorrectionRate / 100);
-            const acMonthlyUsage = monthlyUsage.map(usage => usage - nonAcUsage);
-            const totalAcUsage = acMonthlyUsage.reduce((sum, val) => sum + val, 0);
-            const totalNonAcUsage = nonAcUsage * 12;
-            
-            ca.totalUsage = totalUsage;
-            ca.minUsage = minUsage;
-            ca.nonAcUsage = nonAcUsage;
-            ca.acMonthlyUsage = acMonthlyUsage;
-            ca.acMonthlyUsageFixed = newMonths.map(() => nonAcUsage);
-            ca.totalAcUsage = totalAcUsage;
-            ca.totalNonAcUsage = totalNonAcUsage;
-            ca.acUsageRate = (totalAcUsage / totalUsage * 100).toFixed(1);
-            ca.nonAcUsageRate = (totalNonAcUsage / totalUsage * 100).toFixed(1);
+            data.currentAnalysis = {
+                ...data.currentAnalysis,
+                startMonth,
+                powerUnitPrice: parseFloat(document.getElementById('powerUnitPrice').value) || 30.0,
+                contractPower: parseFloat(document.getElementById('contractPower').value) || 0,
+                monthlyBasicCharge: parseFloat(document.getElementById('monthlyBasicCharge').value) || 0,
+                acCorrectionRate: parseFloat(document.getElementById('acCorrectionRate').value) || 30.0,
+                co2EmissionFactor: parseFloat(document.getElementById('co2EmissionFactor').value) || 0.000434,
+                energySavingPrice: parseFloat(document.getElementById('energySavingPrice').value) || 0.00,
+                rate2: {
+                    ...data.currentAnalysis?.rate2,
+                    monthlyUsage
+                }
+            };
             
             return data;
         }
@@ -3604,123 +3189,37 @@ app.get('/report/:id/edit', async (c) => {
         function saveSpecCalculationData() {
             const data = {...reportData};
             
-            // 年間空調使用電力量
-            data.specCalculation = data.specCalculation || {};
-            data.specCalculation.annualUsage = document.getElementById('annualUsage').value;
-            
-            // 機器リストを収集
-            const equipmentList = document.getElementById('equipment-list');
+            const list = document.getElementById('equipment-list');
             const equipments = [];
             
-            Array.from(equipmentList.children).forEach((item, index) => {
-                const location = item.querySelector('.eq-location').value;
-                const manufacturer = item.querySelector('.eq-manufacturer').value;
-                const model = item.querySelector('.eq-model').value;
-                const coolingCapacity = parseFloat(item.querySelector('.eq-cooling-capacity').value) || 0;
-                const heatingCapacity = parseFloat(item.querySelector('.eq-heating-capacity').value) || 0;
-                const units = parseInt(item.querySelector('.eq-units').value) || 1;
-                const operationRate = item.querySelector('.eq-operation-rate').value;
-                const refrigerant = item.querySelector('.eq-refrigerant').value;
-                const refrigerantCharge = parseFloat(item.querySelector('.eq-refrigerant-charge').value) || 0;
-                const additionalCharge = parseFloat(item.querySelector('.eq-additional-charge').value) || 0;
-                const coolingHours = parseInt(item.querySelector('.eq-cooling-hours').value) || 0;
-                const coolingDays = parseInt(item.querySelector('.eq-cooling-days').value) || 0;
-                const coolingMonths = parseInt(item.querySelector('.eq-cooling-months').value) || 0;
-                const heatingHours = parseInt(item.querySelector('.eq-heating-hours').value) || 0;
-                const heatingDays = parseInt(item.querySelector('.eq-heating-days').value) || 0;
-                const heatingMonths = parseInt(item.querySelector('.eq-heating-months').value) || 0;
-                
-                // 自動計算
-                const operationRateValue = parseFloat(operationRate.replace('%', '')) / 100;
-                const coolingUsage = Math.round(coolingCapacity * units * coolingHours * coolingDays * coolingMonths * operationRateValue);
-                const heatingUsage = Math.round(heatingCapacity * units * heatingHours * heatingDays * heatingMonths * operationRateValue);
-                const totalUsage = coolingUsage + heatingUsage;
-                
+            Array.from(list.children).forEach((item, i) => {
                 equipments.push({
-                    location,
-                    manufacturer,
-                    model,
-                    coolingCapacity,
-                    heatingCapacity,
-                    units,
-                    operationRate,
-                    refrigerant,
-                    refrigerantCharge,
-                    additionalCharge,
-                    coolingHours,
-                    coolingDays,
-                    coolingMonths,
-                    coolingUsage: coolingUsage.toLocaleString(),
-                    heatingHours,
-                    heatingDays,
-                    heatingMonths,
-                    heatingUsage: heatingUsage.toLocaleString(),
-                    totalUsage: totalUsage.toLocaleString()
+                    location: item.querySelector('.eq-location').value,
+                    manufacturer: item.querySelector('.eq-manufacturer').value,
+                    model: item.querySelector('.eq-model').value,
+                    coolingCapacity: parseFloat(item.querySelector('.eq-cooling-capacity').value) || 0,
+                    heatingCapacity: parseFloat(item.querySelector('.eq-heating-capacity').value) || 0,
+                    units: parseInt(item.querySelector('.eq-units').value) || 1,
+                    operationRate: item.querySelector('.eq-operation-rate').value || '35%',
+                    refrigerant: item.querySelector('.eq-refrigerant').value || 'R410A',
+                    refrigerantCharge: parseFloat(item.querySelector('.eq-refrigerant-charge').value) || 0,
+                    additionalCharge: parseFloat(item.querySelector('.eq-additional-charge').value) || 0,
+                    coolingHours: parseInt(item.querySelector('.eq-cooling-hours').value) || 16,
+                    coolingDays: parseInt(item.querySelector('.eq-cooling-days').value) || 26,
+                    coolingMonths: parseInt(item.querySelector('.eq-cooling-months').value) || 5,
+                    coolingUsage: item.querySelector('.eq-cooling-usage').value || '0',
+                    heatingHours: parseInt(item.querySelector('.eq-heating-hours').value) || 16,
+                    heatingDays: parseInt(item.querySelector('.eq-heating-days').value) || 26,
+                    heatingMonths: parseInt(item.querySelector('.eq-heating-months').value) || 4,
+                    heatingUsage: item.querySelector('.eq-heating-usage').value || '0',
+                    totalUsage: item.querySelector('.eq-total-usage').value || '0'
                 });
             });
             
-            data.specCalculation.equipments = equipments;
-            
-            // 合計値を計算
-            let totalCapacityCooling = 0;
-            let totalCapacityHeating = 0;
-            let totalUnits = 0;
-            let totalRefrigerantCharge = 0;
-            let totalAdditionalCharge = 0;
-            let totalCoolingUsage = 0;
-            let totalHeatingUsage = 0;
-            let totalUsage = 0;
-            
-            equipments.forEach(eq => {
-                totalCapacityCooling += eq.coolingCapacity;
-                totalCapacityHeating += eq.heatingCapacity;
-                totalUnits += eq.units;
-                totalRefrigerantCharge += eq.refrigerantCharge;
-                totalAdditionalCharge += eq.additionalCharge;
-                totalCoolingUsage += parseInt(eq.coolingUsage.replace(/,/g, '')) || 0;
-                totalHeatingUsage += parseInt(eq.heatingUsage.replace(/,/g, '')) || 0;
-                totalUsage += parseInt(eq.totalUsage.replace(/,/g, '')) || 0;
-            });
-            
-            data.specCalculation.totals = {
-                totalCapacityCooling: totalCapacityCooling.toFixed(2),
-                totalCapacityHeating: totalCapacityHeating.toFixed(2),
-                totalUnits,
-                totalRefrigerantCharge: totalRefrigerantCharge.toFixed(1),
-                totalAdditionalCharge: totalAdditionalCharge.toFixed(1),
-                totalCoolingUsage: totalCoolingUsage.toLocaleString(),
-                totalHeatingUsage: totalHeatingUsage.toLocaleString(),
-                totalUsage: totalUsage.toLocaleString()
-            };
-            
-            // 削減シミュレーション
-            data.specCalculation.reductionSimulation = {
-                reductionMethod: document.getElementById('reductionMethod').value,
-                targetCapacity: document.getElementById('targetCapacity').value,
-                reductionRate: document.getElementById('reductionRate').value,
-                firstYearMonths: document.getElementById('firstYearMonths').value,
-                firstYearReduction: document.getElementById('firstYearReduction').value,
-                firstYearAmount: document.getElementById('firstYearAmount').value,
-                secondYearOnwardMonths: document.getElementById('secondYearOnwardMonths').value,
-                secondYearOnwardReduction: document.getElementById('secondYearOnwardReduction').value,
-                secondYearOnwardAmount: document.getElementById('secondYearOnwardAmount').value,
-                unitPrice: document.getElementById('unitPrice').value,
-                // 使用電力量削減
-                reducedUsage: document.getElementById('reducedUsage').value,
-                powerUnitPrice: document.getElementById('powerUnitPrice').value,
-                powerReductionAmount1: document.getElementById('powerReductionAmount2').value,
-                powerReductionAmount2: document.getElementById('powerReductionAmount2').value,
-                // CO2削減
-                co2UnitPrice: document.getElementById('co2UnitPrice').value,
-                co2ReductionAmount1: document.getElementById('co2ReductionAmount2').value,
-                co2ReductionAmount2: document.getElementById('co2ReductionAmount2').value,
-                // 省エネ削減
-                energySavingUnitPrice: document.getElementById('energySavingUnitPrice').value,
-                energySavingReductionAmount1: document.getElementById('energySavingReductionAmount2').value,
-                energySavingReductionAmount2: document.getElementById('energySavingReductionAmount2').value,
-                // 合計
-                totalReduction1: document.getElementById('totalReduction1').value,
-                totalReduction2: document.getElementById('totalReduction2').value
+            data.specCalculation = {
+                ...data.specCalculation,
+                annualUsage: document.getElementById('annualUsage').value,
+                equipments
             };
             
             return data;
@@ -3729,19 +3228,20 @@ app.get('/report/:id/edit', async (c) => {
         // 提案原案データを保存
         function saveProposalDraftData() {
             const data = {...reportData};
-            // 既存のproposalDraftを保持して投資金額のみ更新
-            const currentDraft = data.proposalDraft || {};
+            
             data.proposalDraft = {
-                ...currentDraft,
-                investmentCost: parseInt(document.getElementById('investmentCost').value) || 10487024,
+                ...data.proposalDraft,
+                investmentCost: parseFloat(document.getElementById('proposalInvestmentCost').value) || 0,
                 notes: document.getElementById('proposalNotes').value
             };
+            
             return data;
         }
         
         // 見積書データを保存
         function saveEstimateData() {
             const data = {...reportData};
+            
             const items = [];
             let i = 0;
             
@@ -3758,44 +3258,32 @@ app.get('/report/:id/edit', async (c) => {
             }
             
             data.estimate = {
-                items: items,
+                items,
                 contact: document.getElementById('estimateContact').value,
                 subject: document.getElementById('estimateSubject').value,
                 paymentMethod: document.getElementById('estimatePaymentMethod').value,
                 installmentYears: document.getElementById('estimateInstallmentYears').value,
                 validDays: parseInt(document.getElementById('estimateValidDays').value) || 15,
                 deliveryDate: document.getElementById('estimateDeliveryDate').value,
-                otherItemName: document.getElementById('otherItemName').value,
-                otherItemQty: document.getElementById('otherItemQty').value,
-                otherItemUnit: document.getElementById('otherItemUnit').value,
-                otherItemPrice: document.getElementById('otherItemPrice').value,
-                otherItemAmount: document.getElementById('otherItemAmount').value,
                 specialNotes: document.getElementById('estimateSpecialNotes').value,
                 notes: document.getElementById('estimateNotes').value
             };
+            
             return data;
         }
         
         // お客様ご提案データを保存
         function saveCustomerProposalData() {
             const data = {...reportData};
-            const currentProposal = data.customerProposal || {};
-            
-            // 編集可能フィールドを更新
-            const validUntilDate = document.getElementById('validUntilDate').value;
-            const legalInspectionUnits = document.getElementById('legalInspectionUnits').value;
-            const co2Factor = document.getElementById('co2Factor').value;
-            const annualInspectionFeePerUnit = document.getElementById('annualInspectionFeePerUnit').value;
-            const notes = document.getElementById('proposalNotes').value;
             
             data.customerProposal = {
-                ...currentProposal,
-                validUntilDate: validUntilDate,
-                legalInspectionUnits: legalInspectionUnits ? parseInt(legalInspectionUnits) : null,
-                co2Factor: co2Factor ? parseFloat(co2Factor) : 0.00048,
-                annualInspectionFeePerUnit: annualInspectionFeePerUnit ? parseInt(annualInspectionFeePerUnit) : 20000,
-                notes: notes
+                ...data.customerProposal,
+                facilityName: document.getElementById('facilityName').value,
+                address: document.getElementById('address').value,
+                co2Factor: parseFloat(document.getElementById('co2Factor').value) || 0.000434,
+                notes: document.getElementById('proposalNotes').value
             };
+            
             return data;
         }
     </script>
@@ -3807,6 +3295,7 @@ app.get('/report/:id/edit', async (c) => {
     return c.html('<h1>エラーが発生しました</h1>');
   }
 });
+
 
 // 帳票テンプレート関数
 function renderCurrentAnalysis(data: any): string {
