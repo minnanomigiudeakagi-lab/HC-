@@ -2627,7 +2627,7 @@ app.get('/report/:id', async (c) => {
         
         // 削減シミュレーションを再計算（空調仕様試算と同じロジック）
         const spec = reportData.specCalculation;
-        if (spec && spec.totals) {
+        if (spec && spec.totals && reportData.customer) {
           const reduction = spec.reductionSimulation || {};
           const totals = spec.totals;
           const totalUsageValue = parseInt((totals.totalUsage || '0').replace(/,/g, '')) || 0;
@@ -2823,7 +2823,7 @@ app.get('/report/:id', async (c) => {
         
         // 削減シミュレーションを再計算（空調仕様試算と同じロジック）
         const spec = reportData.specCalculation;
-        if (spec && spec.totals) {
+        if (spec && spec.totals && reportData.customer) {
           const reduction = spec.reductionSimulation || {};
           const totals = spec.totals;
           const totalUsageValue = parseInt((totals.totalUsage || '0').replace(/,/g, '')) || 0;
@@ -3936,7 +3936,7 @@ function renderProposalDraft(data: any): string {
       
       <div class="mb-8">
         <h2 class="text-xl font-bold mb-4 bg-orange-100 p-2 border-l-4 border-orange-500">■導入金額・投資回収</h2>
-        ${estimateSubtotalExclTax > 0 ? `
+        ${estimateTotalInclTax > 0 ? `
         <div class="mb-3 p-2 bg-blue-50 border border-blue-300 rounded text-xs">
           <p class="text-blue-700">
             <i class="fas fa-info-circle mr-1"></i>
@@ -3948,7 +3948,7 @@ function renderProposalDraft(data: any): string {
           <div class="p-4 bg-gray-50 border-2 border-gray-300 rounded">
             <p class="text-gray-600 mb-1">導入金額</p>
             <p class="text-3xl font-bold text-blue-700">${investmentCost.toLocaleString()} 円</p>
-            ${estimateSubtotalExclTax > 0 ? '<p class="text-xs text-gray-500 mt-1">（見積書から自動取得）</p>' : ''}
+            ${estimateTotalInclTax > 0 ? '<p class="text-xs text-gray-500 mt-1">（見積書から自動取得）</p>' : ''}
           </div>
           <div class="p-4 bg-blue-50 border-2 border-blue-400 rounded">
             <p class="text-gray-600 mb-1">投資回収期間</p>
