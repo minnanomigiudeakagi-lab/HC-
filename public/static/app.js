@@ -533,9 +533,8 @@ async function loadDashboardData() {
         
         document.getElementById('stat-customers').textContent = data.totalCustomers;
         document.getElementById('stat-acs').textContent = data.totalAirConditioners;
-        document.getElementById('stat-projects').textContent = `${data.completedProjects}/${data.totalProjects}`;
-        document.getElementById('stat-co2').innerHTML = `${Math.round(data.totalCO2Reduction)} <span class="text-lg">kg</span>`;
-        document.getElementById('stat-power').innerHTML = `${Math.round(data.totalPowerReduction)} <span class="text-lg">kWh</span>`;
+        document.getElementById('stat-projects').textContent = data.totalReports;
+        document.getElementById('stat-measurements').textContent = data.totalMeasurements;
         
         // チャート描画
         renderManufacturerChart(data.manufacturerStats);

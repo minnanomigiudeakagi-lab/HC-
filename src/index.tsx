@@ -1243,20 +1243,25 @@ app.get('/api/statistics', async (c) => {
       'SELECT COUNT(*) as count FROM air_conditioners'
     ).first();
 
-    // 総プロジェクト数
-    const totalProjects = await c.env.DB.prepare(
-      'SELECT COUNT(*) as count FROM projects'
+    // 総測定データ数
+    const totalMeasurements = await c.env.DB.prepare(
+      'SELECT COUNT(*) as count FROM measurements'
     ).first();
 
-    // 完了プロジェクト数
-    const completedProjects = await c.env.DB.prepare(
-      'SELECT COUNT(*) as count FROM projects WHERE status = ?'
-    ).bind('completed').first();
+    // 総帳票数
+    const totalReports = await c.env.DB.prepare(
+      'SELECT COUNT(*) as count FROM reports'
+    ).first();
 
-    // 総CO2削減量
-    const totalCO2 = await c.env.DB.prepare(
-      'SELECT SUM(actual_co2_reduction) as total FROM projects WHERE status = ?'
-    ).bind('completed').first();
+    // 帳票種別ごとの集計
+    const { results: reportTypeStats } = await c.env.DB.prepare(`
+      SELECT 
+        report_type,
+        COUNT(*) as count
+      FROM reports
+      GROUP BY report_type
+      ORDER BY count DESC
+    `).all();
 
     // メーカー別統計
     const { results: manufacturerStats } = await c.env.DB.prepare(`
@@ -1271,10 +1276,9 @@ app.get('/api/statistics', async (c) => {
     return c.json({
       totalCustomers: (totalCustomers as any)?.count || 0,
       totalAirConditioners: (totalAirConditioners as any)?.count || 0,
-      totalProjects: (totalProjects as any)?.count || 0,
-      completedProjects: (completedProjects as any)?.count || 0,
-      totalCO2Reduction: (totalCO2 as any)?.total || 0,
-      totalPowerReduction: 0, // 電力削減量はprojectsテーブルにカラムが無いため0
+      totalMeasurements: (totalMeasurements as any)?.count || 0,
+      totalReports: (totalReports as any)?.count || 0,
+      reportTypeStats: reportTypeStats || [],
       manufacturerStats: manufacturerStats || []
     });
   } catch (error) {
@@ -1490,30 +1494,20 @@ app.get('/', (c) => {
                     <div class="bg-white rounded-lg shadow p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-gray-500 text-sm">完了プロジェクト</p>
+                                <p class="text-gray-500 text-sm">総帳票数</p>
                                 <p id="stat-projects" class="text-3xl font-bold text-purple-600">0</p>
                             </div>
-                            <i class="fas fa-check-circle text-4xl text-purple-200"></i>
+                            <i class="fas fa-file-invoice text-4xl text-purple-200"></i>
                         </div>
                     </div>
                     
                     <div class="bg-white rounded-lg shadow p-6">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-gray-500 text-sm">総CO2削減量</p>
-                                <p id="stat-co2" class="text-3xl font-bold text-orange-600">0 <span class="text-lg">kg</span></p>
+                                <p class="text-gray-500 text-sm">総測定データ数</p>
+                                <p id="stat-measurements" class="text-3xl font-bold text-orange-600">0</p>
                             </div>
-                            <i class="fas fa-leaf text-4xl text-orange-200"></i>
-                        </div>
-                    </div>
-                    
-                    <div class="bg-white rounded-lg shadow p-6">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-gray-500 text-sm">総電力削減量</p>
-                                <p id="stat-power" class="text-3xl font-bold text-red-600">0 <span class="text-lg">kWh</span></p>
-                            </div>
-                            <i class="fas fa-bolt text-4xl text-red-200"></i>
+                            <i class="fas fa-thermometer-half text-4xl text-orange-200"></i>
                         </div>
                     </div>
                 </div>
