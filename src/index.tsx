@@ -2625,8 +2625,8 @@ app.get('/report/:id/edit', async (c) => {
                 <script>
                 // 月別データを初期化
                 setTimeout(() => {
-                    const months = ${JSON.stringify(months)};
-                    const monthlyUsage = ${JSON.stringify(monthlyUsage)};
+                    const months = \${JSON.stringify(months)};
+                    const monthlyUsage = \${JSON.stringify(monthlyUsage)};
                     
                     // ヘッダーを生成
                     const headersRow = document.getElementById('month-headers');
@@ -3100,7 +3100,7 @@ app.get('/report/:id/edit', async (c) => {
                     
                     // 既存機器リストを初期化
                     setTimeout(() => {
-                        const equipments = ${JSON.stringify(equipments)};
+                        const equipments = \${JSON.stringify(equipments)};
                         const list = document.getElementById('equipment-list');
                         list.innerHTML = '';
                         equipments.forEach((eq, i) => {
