@@ -2810,7 +2810,7 @@ app.get('/report/:id', async (c) => {
       }
     }
     
-    // 顧客提案の場合、最新の空調仕様試算と見積書を動的に取得
+    // 顧客提案の場合、最新の空調仕様試算、見積書、提案原案を動的に取得
     if (report.report_type === 'customer_proposal' && reportData.customer && reportData.customer.id) {
       const customerId = reportData.customer.id;
       
@@ -2866,6 +2866,17 @@ app.get('/report/:id', async (c) => {
         const estimateData = JSON.parse(latestEstimate.report_data);
         reportData.estimate = estimateData.estimate;
         console.log('見積書データを取得しました（お客様ご提案用）');
+      }
+      
+      // 最新の提案原案を取得（導入金額を取得するため）
+      const latestProposalDraft = await c.env.DB.prepare(
+        'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(customerId, 'proposal_draft').first();
+      
+      if (latestProposalDraft) {
+        const proposalDraftData = JSON.parse(latestProposalDraft.report_data);
+        reportData.proposalDraft = proposalDraftData.proposalDraft;
+        console.log('提案原案データを取得しました（お客様ご提案用）');
       }
     }
     
@@ -4233,11 +4244,12 @@ function renderEstimate(data: any): string {
 }
 
 function renderCustomerProposal(data: any): string {
-  const { customer, specCalculation, estimate, customerProposal } = data;
+  const { customer, specCalculation, estimate, customerProposal, proposalDraft } = data;
   const spec = specCalculation || {};
   const reduction = spec.reductionSimulation || {};
   const totals = spec.totals || {};
   const cp = customerProposal || {};
+  const pd = proposalDraft || {};
   
   // 空調仕様試算からデータを取得
   // A空調機台数 = 空調使用電力量積算の合計行の台数列
@@ -4294,33 +4306,55 @@ function renderCustomerProposal(data: any): string {
   // 年間CO2の削減量 = 年間電力量削減 × CO2排出係数
   const co2Reduction = (annualPowerReduction * co2Factor).toFixed(1);
   
-  // 年間フロン排出抑制法　点検・報告費用
+  // 年間フロン排出抑制法　点検・報告費用（削減される費用）
   const inspectionUnitsCount = totalUnits; // 台数 = A空調機台数
   const annualInspectionFeePerUnit = cp.annualInspectionFeePerUnit || 20000; // 年間点検費用（編集可能）
   const annualInspectionCost = inspectionUnitsCount * annualInspectionFeePerUnit;
   
   // 投資回収
-  // 左の値 = 見積書の御見積金額（税抜）
+  // 導入金額（見積書）= 提案原案の導入金額を使用
+  // 提案原案では見積書の税込金額またはproposalDraft.investmentCostを使用
   let investmentCost = 10487024; // デフォルト値
-  if (estimate && estimate.items) {
-    const subtotal = estimate.items.reduce((sum: number, item: any) => {
-      const amount = parseFloat(item.amount) || 0;
-      return sum + amount;
-    }, 0);
-    // その他の金額を加算
-    const otherAmounts = [
-      estimate.gasRecoveryAmount,
-      estimate.recoverySystemSetup,
-      estimate.nitrogenBlowAmount,
-      estimate.fieldManagementFee,
-      estimate.transportationFee
-    ].reduce((sum: number, val: any) => {
-      return sum + (parseFloat(val) || 0);
-    }, 0);
-    investmentCost = subtotal + otherAmounts;
+  
+  // 提案原案の投資金額を取得（提案原案が持っている導入金額）
+  if (pd.investmentCost) {
+    investmentCost = parseFloat(pd.investmentCost) || 10487024;
+    console.log('提案原案から導入金額を取得:', investmentCost);
+  } else if (estimate && estimate.items && estimate.items.length > 0) {
+    // 提案原案がない場合は見積書から税込金額を計算
+    let estimateTotalInclTax = 0;
+    estimate.items.forEach((item: any) => {
+      const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '0');
+      const price = parseFloat(item.unitPrice) || 0;
+      const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
+      
+      const exclTax = qty * price;
+      const tax = Math.round(exclTax * taxRate / 100);
+      const inclTax = exclTax + tax;
+      
+      estimateTotalInclTax += inclTax;
+    });
+    
+    if (estimate.otherItemQty && estimate.otherItemPrice) {
+      const otherQty = parseFloat(String(estimate.otherItemQty).match(/([0-9]+\.?[0-9]*)/)?.[1] || '0');
+      const otherPrice = parseFloat(estimate.otherItemPrice) || 0;
+      const otherTaxRate = estimate.otherItemTaxRate !== undefined ? parseFloat(estimate.otherItemTaxRate) : 10;
+      
+      const otherExclTax = otherQty * otherPrice;
+      const otherTax = Math.round(otherExclTax * otherTaxRate / 100);
+      const otherInclTax = otherExclTax + otherTax;
+      
+      estimateTotalInclTax += otherInclTax;
+    }
+    
+    estimateTotalInclTax = Math.round(estimateTotalInclTax);
+    if (estimateTotalInclTax > 0) {
+      investmentCost = estimateTotalInclTax;
+      console.log('見積書から導入金額を計算:', investmentCost);
+    }
   }
   
-  // 右の値 = 年間電気削減料金合計 + 年間フロン排出抑制法点検費用
+  // （年間電気削減料金合計 ＋ 年間点検費用）= 提案原案の年間基本料金削減 + 年間使用量削減 + 年間点検費用
   const totalAnnualSavings = totalElectricReduction + annualInspectionCost;
   
   // 投資回収期間 = 導入金額 ÷ 年間削減金額合計
