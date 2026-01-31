@@ -2609,8 +2609,17 @@ app.get('/report/:id', async (c) => {
       
       if (latestEstimate) {
         const estimateData = JSON.parse(latestEstimate.report_data);
-        reportData.estimate = estimateData.estimate;
-        console.log('見積書データを取得しました:', estimateData.estimate);
+        
+        // estimateオブジェクトがnullまたは未定義の場合、estimateDataから直接データを取得
+        if (estimateData.estimate && estimateData.estimate.items) {
+          reportData.estimate = estimateData.estimate;
+          console.log('見積書データ（estimate.items）を取得しました');
+        } else {
+          // estimateがnullの場合、estimateDataをそのまま使用
+          // renderEstimate関数と同じロジックでdefaultItemsを使用
+          reportData.estimate = estimateData.estimate || {};
+          console.log('見積書データを取得しました（estimate: null、デフォルト値使用）');
+        }
       } else {
         console.log('見積書データが見つかりません');
       }
@@ -3763,23 +3772,38 @@ function renderProposalDraft(data: any): string {
   
   // 導入金額を見積書から取得
   // 見積書の税込合計を計算（個数×単価×(1+税率)の合計）
+  
+  // デフォルトの見積項目（est.itemsがない場合に使用）
+  const defaultEstimateItems = [
+    { name: 'ハイチルガス 基本回収機セットアップ費用', quantity: '1', unit: '式', unitPrice: 180000, taxRate: 10 },
+    { name: '既存フロンガス回収費', quantity: '319.48', unit: 'kg', unitPrice: 1800, taxRate: 10 },
+    { name: '回収フロンガス破壊費', quantity: '319.48', unit: 'kg', unitPrice: 2000, taxRate: 10 },
+    { name: '必要回収ボンベ', quantity: '24', unit: '本', unitPrice: 7500, taxRate: 10 },
+    { name: '回収ボンベ運搬費', quantity: '1', unit: '式', unitPrice: 200000, taxRate: 10 },
+    { name: 'マニフェスト作成・破壊証明書', quantity: '24', unit: '本', unitPrice: 2000, taxRate: 10 },
+    { name: 'ハイチルガス（Minus50，HC32）', quantity: '120.0', unit: 'kg', unitPrice: 40000, taxRate: 10 },
+    { name: '圧力センサー調整・取り付け', quantity: '30', unit: '個', unitPrice: 20000, taxRate: 10 },
+    { name: '配管内洗浄（窒素ブロー)', quantity: '15', unit: '台', unitPrice: 29667, taxRate: 10 },
+    { name: '現場管理費　　一式\n交通費、諸経費　　一式', quantity: '1', unit: '式', unitPrice: 300000, taxRate: 10 }
+  ];
+  
+  const estimateItems = est.items || defaultEstimateItems;
   let estimateTotalInclTax = 0;
-  if (est.items && est.items.length > 0) {
-    est.items.forEach((item: any) => {
-      const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
-      const price = parseFloat(item.unitPrice) || 0;
-      const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
-      
-      // 税抜金額 = 個数 × 単価
-      const exclTax = qty * price;
-      // 税額 = 税抜金額 × 税率 ÷ 100
-      const tax = Math.round(exclTax * taxRate / 100);
-      // 税込金額 = 税抜金額 + 税額
-      const inclTax = exclTax + tax;
-      
-      estimateTotalInclTax += inclTax;
-    });
-  }
+  
+  estimateItems.forEach((item: any) => {
+    const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
+    const price = parseFloat(item.unitPrice) || 0;
+    const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
+    
+    // 税抜金額 = 個数 × 単価
+    const exclTax = qty * price;
+    // 税額 = 税抜金額 × 税率 ÷ 100
+    const tax = Math.round(exclTax * taxRate / 100);
+    // 税込金額 = 税抜金額 + 税額
+    const inclTax = exclTax + tax;
+    
+    estimateTotalInclTax += inclTax;
+  });
   
   // その他セクションの金額も加算（税込）
   if (est.otherItemQty && est.otherItemPrice) {
