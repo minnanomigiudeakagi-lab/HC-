@@ -2635,6 +2635,22 @@ app.get('/report/:id', async (c) => {
           const reducedUsage = Math.round(totalUsageValue * reductionRate);
           const powerRate = parseFloat(reportData.customer.power_unit_price) || 30.00;
           
+          // 現状分析試算からCO2係数と省エネ単価を取得
+          let co2Factor = 0.00;
+          let energySavingPrice = 0.00;
+          
+          const latestCurrentAnalysis = await c.env.DB.prepare(
+            'SELECT * FROM reports WHERE customer_id = ? AND report_type = ? ORDER BY created_at DESC LIMIT 1'
+          ).bind(customerId, 'current_analysis').first();
+          
+          if (latestCurrentAnalysis) {
+            const currentAnalysisData = JSON.parse(latestCurrentAnalysis.report_data);
+            if (currentAnalysisData.currentAnalysis) {
+              co2Factor = currentAnalysisData.currentAnalysis.co2Factor || 0.00;
+              energySavingPrice = currentAnalysisData.currentAnalysis.energySavingPrice || 0.00;
+            }
+          }
+          
           // ①省電力機（インバータ）の削減量と削減金額を再計算
           const targetCapacity = parseFloat((reduction.targetCapacity || '0').replace(/[^0-9.]/g, '')) || 0;
           const firstYearMonths = parseFloat((reduction.firstYearMonths || '0').replace(/[^0-9.]/g, '')) || 0;
@@ -2652,6 +2668,29 @@ app.get('/report/:id', async (c) => {
           reduction.secondYearOnwardReduction = secondYearReduction.toLocaleString() + ' kw';
           reduction.firstYearAmount = firstYearAmount.toLocaleString() + ' 円';
           reduction.secondYearOnwardAmount = secondYearAmount.toLocaleString() + ' 円';
+          
+          // ②使用電力量削減の金額を再計算
+          const powerRateReduction = Math.round(reducedUsage * powerRate);
+          reduction.reducedUsage = reducedUsage.toLocaleString() + ' kwh';
+          reduction.powerReductionAmount1 = powerRateReduction.toLocaleString() + ' 円';
+          reduction.powerReductionAmount2 = powerRateReduction.toLocaleString() + ' 円';
+          
+          // ③CO2削減金額を再計算
+          const co2Reduction = Math.round(reducedUsage * co2Factor);
+          reduction.co2ReductionAmount1 = co2Reduction.toLocaleString() + ' 円';
+          reduction.co2ReductionAmount2 = co2Reduction.toLocaleString() + ' 円';
+          
+          // ④省エネ削減金額を再計算
+          const energySavingReduction = Math.round(reducedUsage * energySavingPrice);
+          reduction.energySavingReductionAmount1 = energySavingReduction.toLocaleString() + ' 円';
+          reduction.energySavingReductionAmount2 = energySavingReduction.toLocaleString() + ' 円';
+          
+          // 合計を再計算
+          const totalReduction1 = firstYearAmount + powerRateReduction + co2Reduction + energySavingReduction;
+          const totalReduction2 = secondYearAmount + powerRateReduction + co2Reduction + energySavingReduction;
+          
+          reduction.totalReduction1 = totalReduction1.toLocaleString() + ' 円';
+          reduction.totalReduction2 = totalReduction2.toLocaleString() + ' 円';
           
           reportData.specCalculation.reductionSimulation = reduction;
           console.log('削減シミュレーションを再計算しました（提案原案用）:', reduction);
@@ -3723,28 +3762,42 @@ function renderProposalDraft(data: any): string {
   const year2Total = parseAmount(reduction.totalReduction2 || '0');
   
   // 導入金額を見積書から取得
-  // 見積書の税抜合計を計算（個数×単価の合計）
-  let estimateSubtotalExclTax = 0;
+  // 見積書の税込合計を計算（個数×単価×(1+税率)の合計）
+  let estimateTotalInclTax = 0;
   if (est.items && est.items.length > 0) {
     est.items.forEach((item: any) => {
       const qty = parseFloat(String(item.quantity).match(/([0-9]+\.?[0-9]*)/)?.[1] || '1');
       const price = parseFloat(item.unitPrice) || 0;
+      const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 10;
+      
       // 税抜金額 = 個数 × 単価
-      estimateSubtotalExclTax += qty * price;
+      const exclTax = qty * price;
+      // 税額 = 税抜金額 × 税率 ÷ 100
+      const tax = Math.round(exclTax * taxRate / 100);
+      // 税込金額 = 税抜金額 + 税額
+      const inclTax = exclTax + tax;
+      
+      estimateTotalInclTax += inclTax;
     });
   }
   
-  // その他セクションの金額も加算（税抜）
+  // その他セクションの金額も加算（税込）
   if (est.otherItemQty && est.otherItemPrice) {
     const otherQty = parseFloat(String(est.otherItemQty).match(/([0-9]+\.?[0-9]*)/)?.[1] || '0');
     const otherPrice = parseFloat(est.otherItemPrice) || 0;
-    estimateSubtotalExclTax += otherQty * otherPrice;
+    const otherTaxRate = est.otherItemTaxRate !== undefined ? parseFloat(est.otherItemTaxRate) : 10;
+    
+    const otherExclTax = otherQty * otherPrice;
+    const otherTax = Math.round(otherExclTax * otherTaxRate / 100);
+    const otherInclTax = otherExclTax + otherTax;
+    
+    estimateTotalInclTax += otherInclTax;
   }
   
-  estimateSubtotalExclTax = Math.round(estimateSubtotalExclTax);
+  estimateTotalInclTax = Math.round(estimateTotalInclTax);
   
-  // 導入金額: 見積書があればその金額、なければproposalDraftから、どちらもなければデフォルト
-  const investmentCost = estimateSubtotalExclTax > 0 ? estimateSubtotalExclTax : (pd.investmentCost || 10487024);
+  // 導入金額: 見積書があればその金額（税込）、なければproposalDraftから、どちらもなければデフォルト
+  const investmentCost = estimateTotalInclTax > 0 ? estimateTotalInclTax : (pd.investmentCost || 10487024);
   
   // 投資回収期間の計算: 導入金額 ÷ 2年目以降の削減金額
   const paybackPeriod = year2Total > 0 ? (investmentCost / year2Total).toFixed(2) : '0.00';
