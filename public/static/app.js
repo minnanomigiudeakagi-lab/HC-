@@ -2387,10 +2387,38 @@ async function loadCustomersWithSearch() {
     try {
         const response = await axios.get('/api/customers');
         allCustomers = response.data.customers;
+        
+        // フィルター選択肢を構築
+        populateCustomerFilters();
+        
         renderCustomers(allCustomers);
     } catch (error) {
         console.error('顧客一覧の取得に失敗:', error);
     }
+}
+
+function populateCustomerFilters() {
+    // 電力会社のユニークな値を取得
+    const powerCompanies = [...new Set(allCustomers.map(c => c.power_company).filter(Boolean))].sort();
+    const powerCompanySelect = document.getElementById('customer-power-company-filter');
+    powerCompanySelect.innerHTML = '<option value="">すべて</option>';
+    powerCompanies.forEach(company => {
+        const option = document.createElement('option');
+        option.value = company;
+        option.textContent = company;
+        powerCompanySelect.appendChild(option);
+    });
+    
+    // 契約種別のユニークな値を取得
+    const contractTypes = [...new Set(allCustomers.map(c => c.power_contract_type).filter(Boolean))].sort();
+    const contractTypeSelect = document.getElementById('customer-contract-type-filter');
+    contractTypeSelect.innerHTML = '<option value="">すべて</option>';
+    contractTypes.forEach(type => {
+        const option = document.createElement('option');
+        option.value = type;
+        option.textContent = type;
+        contractTypeSelect.appendChild(option);
+    });
 }
 
 function renderCustomers(customers) {
@@ -2432,18 +2460,36 @@ function renderCustomers(customers) {
 
 function filterCustomers() {
     const searchTerm = document.getElementById('customer-search').value.toLowerCase();
+    const powerCompanyFilter = document.getElementById('customer-power-company-filter').value;
+    const contractTypeFilter = document.getElementById('customer-contract-type-filter').value;
     
     const filtered = allCustomers.filter(customer => {
+        // 検索語フィルター
         const name = (customer.name || customer.customer_name || '').toLowerCase();
         const facility = (customer.facility_name || '').toLowerCase();
         const powerCompany = (customer.power_company || '').toLowerCase();
+        const matchesSearch = searchTerm === '' || 
+                             name.includes(searchTerm) || 
+                             facility.includes(searchTerm) || 
+                             powerCompany.includes(searchTerm);
         
-        return name.includes(searchTerm) || 
-               facility.includes(searchTerm) || 
-               powerCompany.includes(searchTerm);
+        // 電力会社フィルター
+        const matchesPowerCompany = powerCompanyFilter === '' || customer.power_company === powerCompanyFilter;
+        
+        // 契約種別フィルター
+        const matchesContractType = contractTypeFilter === '' || customer.power_contract_type === contractTypeFilter;
+        
+        return matchesSearch && matchesPowerCompany && matchesContractType;
     });
     
     renderCustomers(filtered);
+}
+
+function clearCustomerFilters() {
+    document.getElementById('customer-search').value = '';
+    document.getElementById('customer-power-company-filter').value = '';
+    document.getElementById('customer-contract-type-filter').value = '';
+    renderCustomers(allCustomers);
 }
 
 // エアコン機器一覧の検索フィルター
@@ -2456,11 +2502,50 @@ async function showAllAirConditionersWithSearch() {
     try {
         const response = await axios.get('/api/air-conditioners/all');
         allAirConditioners = response.data.airConditioners || [];
+        
+        // フィルター選択肢を構築
+        populateAirConditionerFilters();
+        
         renderAirConditioners(allAirConditioners);
     } catch (error) {
         console.error('エアコン機器一覧取得エラー:', error);
         alert('エアコン機器一覧の取得に失敗しました');
     }
+}
+
+function populateAirConditionerFilters() {
+    // メーカーのユニークな値を取得
+    const manufacturers = [...new Set(allAirConditioners.map(ac => ac.manufacturer).filter(Boolean))].sort();
+    const manufacturerSelect = document.getElementById('ac-manufacturer-filter');
+    manufacturerSelect.innerHTML = '<option value="">すべて</option>';
+    manufacturers.forEach(manufacturer => {
+        const option = document.createElement('option');
+        option.value = manufacturer;
+        option.textContent = manufacturer;
+        manufacturerSelect.appendChild(option);
+    });
+    
+    // 冷媒タイプのユニークな値を取得
+    const refrigerants = [...new Set(allAirConditioners.map(ac => ac.refrigerant_type).filter(Boolean))].sort();
+    const refrigerantSelect = document.getElementById('ac-refrigerant-filter');
+    refrigerantSelect.innerHTML = '<option value="">すべて</option>';
+    refrigerants.forEach(refrigerant => {
+        const option = document.createElement('option');
+        option.value = refrigerant;
+        option.textContent = refrigerant;
+        refrigerantSelect.appendChild(option);
+    });
+    
+    // 設置場所のユニークな値を取得
+    const locations = [...new Set(allAirConditioners.map(ac => ac.location).filter(Boolean))].sort();
+    const locationSelect = document.getElementById('ac-location-filter');
+    locationSelect.innerHTML = '<option value="">すべて</option>';
+    locations.forEach(location => {
+        const option = document.createElement('option');
+        option.value = location;
+        option.textContent = location;
+        locationSelect.appendChild(option);
+    });
 }
 
 function renderAirConditioners(airConditioners) {
@@ -2517,22 +2602,45 @@ function renderAirConditioners(airConditioners) {
 
 function filterAirConditioners() {
     const searchTerm = document.getElementById('ac-search').value.toLowerCase();
+    const manufacturerFilter = document.getElementById('ac-manufacturer-filter').value;
+    const refrigerantFilter = document.getElementById('ac-refrigerant-filter').value;
+    const locationFilter = document.getElementById('ac-location-filter').value;
     
     const filtered = allAirConditioners.filter(ac => {
+        // 検索語フィルター
         const manufacturer = (ac.manufacturer || '').toLowerCase();
         const model = (ac.model || '').toLowerCase();
         const location = (ac.location || '').toLowerCase();
         const acLocation = (ac.ac_location || '').toLowerCase();
         const customerName = (ac.customer_name || '').toLowerCase();
+        const matchesSearch = searchTerm === '' || 
+                             manufacturer.includes(searchTerm) || 
+                             model.includes(searchTerm) || 
+                             location.includes(searchTerm) ||
+                             acLocation.includes(searchTerm) ||
+                             customerName.includes(searchTerm);
         
-        return manufacturer.includes(searchTerm) || 
-               model.includes(searchTerm) || 
-               location.includes(searchTerm) || 
-               acLocation.includes(searchTerm) ||
-               customerName.includes(searchTerm);
+        // メーカーフィルター
+        const matchesManufacturer = manufacturerFilter === '' || ac.manufacturer === manufacturerFilter;
+        
+        // 冷媒タイプフィルター
+        const matchesRefrigerant = refrigerantFilter === '' || ac.refrigerant_type === refrigerantFilter;
+        
+        // 設置場所フィルター
+        const matchesLocation = locationFilter === '' || ac.location === locationFilter;
+        
+        return matchesSearch && matchesManufacturer && matchesRefrigerant && matchesLocation;
     });
     
     renderAirConditioners(filtered);
+}
+
+function clearAirConditionerFilters() {
+    document.getElementById('ac-search').value = '';
+    document.getElementById('ac-manufacturer-filter').value = '';
+    document.getElementById('ac-refrigerant-filter').value = '';
+    document.getElementById('ac-location-filter').value = '';
+    renderAirConditioners(allAirConditioners);
 }
 
 // 既存のloadCustomers関数を上書き

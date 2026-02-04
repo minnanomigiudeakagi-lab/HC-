@@ -1527,13 +1527,35 @@ app.get('/', (c) => {
                     </button>
                 </div>
                 
-                <!-- 検索バー -->
-                <div class="mb-4">
+                <!-- 検索バーとフィルター -->
+                <div class="mb-4 space-y-3">
                     <div class="relative">
                         <input type="text" id="customer-search" placeholder="顧客名、施設名、電力会社で検索..." 
                                class="w-full px-4 py-2 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500" 
                                oninput="filterCustomers()">
                         <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <div class="flex gap-3 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">電力会社:</label>
+                            <select id="customer-power-company-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterCustomers()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">契約種別:</label>
+                            <select id="customer-contract-type-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterCustomers()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <button onclick="clearCustomerFilters()" 
+                                class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
+                            <i class="fas fa-times mr-1"></i>フィルタークリア
+                        </button>
                     </div>
                 </div>
                 
@@ -2530,13 +2552,43 @@ app.get('/', (c) => {
             <div id="all-air-conditioners" class="hidden">
                 <h2 class="text-3xl font-bold mb-6"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</h2>
                 
-                <!-- 検索バー -->
-                <div class="mb-4">
+                <!-- 検索バーとフィルター -->
+                <div class="mb-4 space-y-3">
                     <div class="relative">
                         <input type="text" id="ac-search" placeholder="メーカー、型番、設置場所で検索..." 
                                class="w-full px-4 py-2 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500" 
                                oninput="filterAirConditioners()">
                         <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <div class="flex gap-3 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">メーカー:</label>
+                            <select id="ac-manufacturer-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterAirConditioners()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">冷媒タイプ:</label>
+                            <select id="ac-refrigerant-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterAirConditioners()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">設置場所:</label>
+                            <select id="ac-location-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterAirConditioners()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <button onclick="clearAirConditionerFilters()" 
+                                class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
+                            <i class="fas fa-times mr-1"></i>フィルタークリア
+                        </button>
                     </div>
                 </div>
                 
