@@ -1527,6 +1527,16 @@ app.get('/', (c) => {
                     </button>
                 </div>
                 
+                <!-- 検索バー -->
+                <div class="mb-4">
+                    <div class="relative">
+                        <input type="text" id="customer-search" placeholder="顧客名、施設名、電力会社で検索..." 
+                               class="w-full px-4 py-2 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               oninput="filterCustomers()">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                </div>
+                
                 <div class="bg-white rounded-lg shadow overflow-hidden">
                     <table class="w-full">
                         <thead class="bg-gray-100">
@@ -2519,6 +2529,17 @@ app.get('/', (c) => {
             <!-- エアコン機器一覧 -->
             <div id="all-air-conditioners" class="hidden">
                 <h2 class="text-3xl font-bold mb-6"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</h2>
+                
+                <!-- 検索バー -->
+                <div class="mb-4">
+                    <div class="relative">
+                        <input type="text" id="ac-search" placeholder="メーカー、型番、設置場所で検索..." 
+                               class="w-full px-4 py-2 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               oninput="filterAirConditioners()">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                </div>
+                
                 <div id="all-air-conditioners-list"></div>
             </div>
 

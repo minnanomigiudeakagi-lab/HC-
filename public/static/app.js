@@ -2375,3 +2375,168 @@ async function showMeasurementDetails(acId, type) {
         alert('測定データの取得に失敗しました');
     }
 }
+
+// ============================================
+// 検索機能
+// ============================================
+
+// 顧客一覧の検索フィルター
+let allCustomers = []; // グローバル変数で顧客データを保持
+
+async function loadCustomersWithSearch() {
+    try {
+        const response = await axios.get('/api/customers');
+        allCustomers = response.data.customers;
+        renderCustomers(allCustomers);
+    } catch (error) {
+        console.error('顧客一覧の取得に失敗:', error);
+    }
+}
+
+function renderCustomers(customers) {
+    const tbody = document.getElementById('customers-table-body');
+    tbody.innerHTML = '';
+    
+    if (customers.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                    <i class="fas fa-search text-3xl mb-2"></i>
+                    <p>該当する顧客が見つかりません</p>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    customers.forEach(customer => {
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-gray-50';
+        row.innerHTML = `
+            <td class="px-6 py-4">${customer.name || customer.customer_name}</td>
+            <td class="px-6 py-4">${customer.facility_name || '-'}</td>
+            <td class="px-6 py-4">${customer.power_company || '-'}</td>
+            <td class="px-6 py-4">${new Date(customer.created_at).toLocaleDateString('ja-JP')}</td>
+            <td class="px-6 py-4">
+                <button onclick="showCustomerDetail(${customer.id})" class="text-blue-600 hover:text-blue-800 mr-2">
+                    <i class="fas fa-eye"></i> 詳細
+                </button>
+                <button onclick="deleteCustomer(${customer.id})" class="text-red-600 hover:text-red-800">
+                    <i class="fas fa-trash"></i> 削除
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function filterCustomers() {
+    const searchTerm = document.getElementById('customer-search').value.toLowerCase();
+    
+    const filtered = allCustomers.filter(customer => {
+        const name = (customer.name || customer.customer_name || '').toLowerCase();
+        const facility = (customer.facility_name || '').toLowerCase();
+        const powerCompany = (customer.power_company || '').toLowerCase();
+        
+        return name.includes(searchTerm) || 
+               facility.includes(searchTerm) || 
+               powerCompany.includes(searchTerm);
+    });
+    
+    renderCustomers(filtered);
+}
+
+// エアコン機器一覧の検索フィルター
+let allAirConditioners = []; // グローバル変数でエアコンデータを保持
+
+async function showAllAirConditionersWithSearch() {
+    hideAllSections();
+    document.getElementById('all-air-conditioners').classList.remove('hidden');
+    
+    try {
+        const response = await axios.get('/api/air-conditioners/all');
+        allAirConditioners = response.data.airConditioners || [];
+        renderAirConditioners(allAirConditioners);
+    } catch (error) {
+        console.error('エアコン機器一覧取得エラー:', error);
+        alert('エアコン機器一覧の取得に失敗しました');
+    }
+}
+
+function renderAirConditioners(airConditioners) {
+    const container = document.getElementById('all-air-conditioners-list');
+    
+    if (airConditioners.length === 0) {
+        container.innerHTML = `
+            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
+                <i class="fas fa-info-circle text-yellow-600 text-3xl mb-3"></i>
+                <p class="text-gray-600">該当するエアコン機器が見つかりません</p>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = `
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">顧客名</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">設置場所</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">メーカー</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">型番</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">定格電力（冷房）</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">台数</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    ${airConditioners.map(ac => `
+                        <tr class="hover:bg-gray-50 cursor-pointer" onclick="showAirConditionerDetails(${ac.id})">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm font-medium text-gray-900">${ac.customer_name || '不明'}</div>
+                                <div class="text-sm text-gray-500">${ac.customer_facility_name || ''}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.location || '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.manufacturer || '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.model || '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.rated_power_cooling || '-'} kW</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.unit_count || 1}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <button onclick="event.stopPropagation(); showAirConditionerDetails(${ac.id})" class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-eye mr-1"></i>詳細
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+function filterAirConditioners() {
+    const searchTerm = document.getElementById('ac-search').value.toLowerCase();
+    
+    const filtered = allAirConditioners.filter(ac => {
+        const manufacturer = (ac.manufacturer || '').toLowerCase();
+        const model = (ac.model || '').toLowerCase();
+        const location = (ac.location || '').toLowerCase();
+        const acLocation = (ac.ac_location || '').toLowerCase();
+        const customerName = (ac.customer_name || '').toLowerCase();
+        
+        return manufacturer.includes(searchTerm) || 
+               model.includes(searchTerm) || 
+               location.includes(searchTerm) || 
+               acLocation.includes(searchTerm) ||
+               customerName.includes(searchTerm);
+    });
+    
+    renderAirConditioners(filtered);
+}
+
+// 既存のloadCustomers関数を上書き
+loadCustomers = loadCustomersWithSearch;
+
+// 既存のshowAllAirConditioners関数を上書き
+showAllAirConditioners = showAllAirConditionersWithSearch;
