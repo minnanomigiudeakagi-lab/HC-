@@ -1766,15 +1766,32 @@ app.get('/', (c) => {
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">冷房稼働時間/日</label>
-                            <input type="number" step="0.1" id="ac-cooling-hours" value="16" class="w-full px-4 py-2 border rounded-lg">
+                            <input type="number" step="0.1" id="ac-cooling-hours" value="16" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">冷房稼働日数/月</label>
-                            <input type="number" step="0.1" id="ac-cooling-days" value="26" class="w-full px-4 py-2 border rounded-lg">
+                            <input type="number" step="0.1" id="ac-cooling-days" value="26" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">冷房稼働月数/年</label>
-                            <input type="number" step="0.1" id="ac-cooling-months" value="5" class="w-full px-4 py-2 border rounded-lg">
+                            <input type="number" step="0.1" id="ac-cooling-months" value="5" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">暖房稼働時間/日</label>
+                            <input type="number" step="0.1" id="ac-heating-hours" value="16" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">暖房稼働日数/月</label>
+                            <input type="number" step="0.1" id="ac-heating-days" value="26" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">暖房稼働月数/年</label>
+                            <input type="number" step="0.1" id="ac-heating-months" value="4" class="w-full px-4 py-2 border rounded-lg" onchange="calculateTotalOperatingHours()">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-sm font-medium mb-2">年間稼働時間（自動計算）</label>
+                            <input type="number" id="ac-total-hours" readonly class="w-full px-4 py-2 border rounded-lg bg-gray-100 font-bold text-lg">
+                            <p class="text-xs text-gray-500 mt-1">計算式: (冷房時間/日 × 冷房日数/月 × 冷房月数/年) + (暖房時間/日 × 暖房日数/月 × 暖房月数/年)</p>
                         </div>
                     </div>
                     

@@ -215,6 +215,14 @@ async function showAirConditionerDetail(acId, hasBefore, hasAfter) {
                     </button>
                 `;
             }
+            // 両方ある場合は比較ボタンも表示
+            if (hasBefore && hasAfter) {
+                buttons += `
+                    <button onclick="compareMeasurements(${acId})" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-exchange-alt mr-2"></i>測定ステータス比較
+                    </button>
+                `;
+            }
             buttons += '</div>';
             buttonsContainer.innerHTML = buttons;
         } else {
@@ -233,6 +241,200 @@ function showMeasurementForm() {
 }
 
 // 測定開始（顧客とエアコンを自動設定）
+// 測定データ比較表示（交換前後）
+async function compareMeasurements(acId) {
+    try {
+        const beforeResponse = await axios.get(`/api/measurements/ac/${acId}/before`);
+        const afterResponse = await axios.get(`/api/measurements/ac/${acId}/after`);
+        
+        const beforeData = beforeResponse.data;
+        const afterData = afterResponse.data;
+        
+        // 比較モーダルの内容を作成
+        const content = `
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="closeModal(event)">
+                <div class="bg-white rounded-lg shadow-xl max-w-7xl max-h-[95vh] overflow-y-auto p-6 w-full mx-4" onclick="event.stopPropagation()">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-3xl font-bold text-blue-700">
+                            <i class="fas fa-exchange-alt mr-2"></i>測定ステータス比較
+                        </h3>
+                        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times text-3xl"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- 比較テーブル -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full border-collapse border border-gray-300 text-sm">
+                            <thead>
+                                <tr class="bg-gray-200">
+                                    <th class="border border-gray-300 px-4 py-2 text-left font-bold">測定項目</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-center font-bold bg-green-100">交換前</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-center font-bold bg-purple-100">交換後</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-center font-bold bg-blue-100">差分</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 基本情報 -->
+                                <tr class="bg-gray-100">
+                                    <td colspan="4" class="border border-gray-300 px-4 py-2 font-bold text-lg">基本情報</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">測定日</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="date" id="before-measurement-date" value="${beforeData.measurement_date || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="date" id="after-measurement-date" value="${afterData.measurement_date || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">メーカー</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="before-manufacturer" value="${beforeData.manufacturer || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="after-manufacturer" value="${afterData.manufacturer || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">室外機型番</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="before-outdoor-model" value="${beforeData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="after-outdoor-model" value="${afterData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">フロンガス種類</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="before-refrigerant-type" value="${beforeData.refrigerant_type || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="text" id="after-refrigerant-type" value="${afterData.refrigerant_type || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">フロンガス回収量（kg）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.01" id="before-refrigerant-recovery" value="${beforeData.refrigerant_recovery_amount || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.01" id="after-refrigerant-recovery" value="${afterData.refrigerant_recovery_amount || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                
+                                <!-- 室内機データ -->
+                                <tr class="bg-gray-100">
+                                    <td colspan="4" class="border border-gray-300 px-4 py-2 font-bold text-lg">室内機データ</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">吸込温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.1" id="before-indoor-intake-temp" value="${beforeData.indoor_intake_temp_before || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.1" id="after-indoor-intake-temp" value="${afterData.indoor_intake_temp_after || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.indoor_intake_temp_after, beforeData.indoor_intake_temp_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">吐出温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.1" id="before-indoor-discharge-temp" value="${beforeData.indoor_discharge_temp_before || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.1" id="after-indoor-discharge-temp" value="${afterData.indoor_discharge_temp_after || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.indoor_discharge_temp_after, beforeData.indoor_discharge_temp_before)}
+                                    </td>
+                                </tr>
+                                
+                                <!-- 電力消費量（重要） -->
+                                <tr class="bg-yellow-50">
+                                    <td class="border border-gray-300 px-4 py-2 font-bold">電力消費量（W）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.01" id="before-power-consumption" value="${beforeData.power_consumption_before || ''}" class="w-full px-2 py-1 border rounded font-bold" onchange="updateMeasurement(${acId}, 'before')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <input type="number" step="0.01" id="after-power-consumption" value="${afterData.power_consumption_after || ''}" class="w-full px-2 py-1 border rounded font-bold" onchange="updateMeasurement(${acId}, 'after')">
+                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-lg ${calculateDiffClass(afterData.power_consumption_after, beforeData.power_consumption_before)}">
+                                        ${calculateDiff(afterData.power_consumption_after, beforeData.power_consumption_before, 'W')}
+                                    </td>
+                                </tr>
+                                
+                                <!-- 削減率 -->
+                                <tr class="bg-green-50">
+                                    <td class="border border-gray-300 px-4 py-2 font-bold">削減率（%）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-xl text-green-600">
+                                        ${calculateReductionRate(beforeData.power_consumption_before, afterData.power_consumption_after)}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-end gap-4">
+                        <button onclick="closeModal()" class="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600">
+                            閉じる
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // モーダルを表示
+        const modalDiv = document.createElement('div');
+        modalDiv.innerHTML = content;
+        document.body.appendChild(modalDiv);
+        
+    } catch (error) {
+        console.error('測定データ比較取得エラー:', error);
+        alert('測定データの取得に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+// 差分計算ヘルパー関数
+function calculateDiff(after, before, unit = '') {
+    if (!after || !before) return '-';
+    const diff = parseFloat(after) - parseFloat(before);
+    const sign = diff > 0 ? '+' : '';
+    return `${sign}${diff.toFixed(2)} ${unit}`;
+}
+
+// 差分のクラス（削減の場合は緑、増加の場合は赤）
+function calculateDiffClass(after, before) {
+    if (!after || !before) return '';
+    const diff = parseFloat(after) - parseFloat(before);
+    return diff < 0 ? 'text-green-600' : 'text-red-600';
+}
+
+// 削減率計算
+function calculateReductionRate(before, after) {
+    if (!before || !after) return '-';
+    const rate = ((parseFloat(before) - parseFloat(after)) / parseFloat(before)) * 100;
+    return `${rate.toFixed(2)}%`;
+}
+
+// 測定データ更新（インライン編集）
+async function updateMeasurement(acId, type) {
+    // ここでは簡易的に実装（実際にはAPIを呼び出してDB更新）
+    console.log(`Updating measurement for AC ${acId}, type: ${type}`);
+    // TODO: 実際のAPI呼び出し実装
+}
+
 // 測定データの表示
 async function viewMeasurement(acId, type) {
     try {
@@ -812,6 +1014,24 @@ async function deleteCustomer(customerId) {
 // エアコン機器管理
 // ============================================
 
+// 年間稼働時間の自動計算
+function calculateTotalOperatingHours() {
+    const coolingHours = parseFloat(document.getElementById('ac-cooling-hours')?.value) || 0;
+    const coolingDays = parseFloat(document.getElementById('ac-cooling-days')?.value) || 0;
+    const coolingMonths = parseFloat(document.getElementById('ac-cooling-months')?.value) || 0;
+    
+    const heatingHours = parseFloat(document.getElementById('ac-heating-hours')?.value) || 0;
+    const heatingDays = parseFloat(document.getElementById('ac-heating-days')?.value) || 0;
+    const heatingMonths = parseFloat(document.getElementById('ac-heating-months')?.value) || 0;
+    
+    const totalHours = (coolingHours * coolingDays * coolingMonths) + (heatingHours * heatingDays * heatingMonths);
+    
+    const totalHoursInput = document.getElementById('ac-total-hours');
+    if (totalHoursInput) {
+        totalHoursInput.value = totalHours.toFixed(1);
+    }
+}
+
 async function saveAirConditioner() {
     const editId = document.getElementById('ac-edit-id').value;
     
@@ -831,7 +1051,10 @@ async function saveAirConditioner() {
         additional_refrigerant: parseFloat(document.getElementById('ac-additional-refrigerant').value) || null,
         cooling_hours_per_day: parseFloat(document.getElementById('ac-cooling-hours').value) || 16,
         cooling_days_per_month: parseFloat(document.getElementById('ac-cooling-days').value) || 26,
-        cooling_months_per_year: parseFloat(document.getElementById('ac-cooling-months').value) || 5
+        cooling_months_per_year: parseFloat(document.getElementById('ac-cooling-months').value) || 5,
+        heating_hours_per_day: parseFloat(document.getElementById('ac-heating-hours').value) || 16,
+        heating_days_per_month: parseFloat(document.getElementById('ac-heating-days').value) || 26,
+        heating_months_per_year: parseFloat(document.getElementById('ac-heating-months').value) || 4
     };
     
     if (!data.air_condition_location || !data.manufacturer || !data.outdoor_model || 
