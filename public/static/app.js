@@ -241,7 +241,7 @@ function showMeasurementForm() {
 }
 
 // 測定開始（顧客とエアコンを自動設定）
-// 測定データ比較表示（交換前後）
+// 測定データ比較表示（交換前後）- 完全版
 async function compareMeasurements(acId) {
     try {
         const beforeResponse = await axios.get(`/api/measurements/ac/${acId}/before`);
@@ -250,15 +250,41 @@ async function compareMeasurements(acId) {
         const beforeData = beforeResponse.data;
         const afterData = afterResponse.data;
         
+        // 室外機データ10回分を生成
+        let outdoorUnitsRows = '';
+        for (let i = 1; i <= 10; i++) {
+            const beforeFreq = beforeData[`outdoor_freq_${i}_before`];
+            const beforeAmp = beforeData[`outdoor_amp_${i}_before`];
+            const afterFreq = afterData[`outdoor_freq_${i}_after`];
+            const afterAmp = afterData[`outdoor_amp_${i}_after`];
+            
+            if (beforeFreq || beforeAmp || afterFreq || afterAmp) {
+                outdoorUnitsRows += `
+                    <tr>
+                        <td class="border border-gray-300 px-4 py-2">室外機${i} - 周波数（Hz）</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center">${beforeFreq || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center">${afterFreq || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center font-bold">${calculateDiff(afterFreq, beforeFreq)}</td>
+                    </tr>
+                    <tr>
+                        <td class="border border-gray-300 px-4 py-2">室外機${i} - アンペア（A）</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center">${beforeAmp || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center">${afterAmp || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2 text-center font-bold">${calculateDiff(afterAmp, beforeAmp)}</td>
+                    </tr>
+                `;
+            }
+        }
+        
         // 比較モーダルの内容を作成
         const content = `
-            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="closeModal(event)">
+            <div id="measurement-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="event.target.id === 'measurement-modal' && closeComparisonModal()">
                 <div class="bg-white rounded-lg shadow-xl max-w-7xl max-h-[95vh] overflow-y-auto p-6 w-full mx-4" onclick="event.stopPropagation()">
                     <div class="flex justify-between items-center mb-6">
                         <h3 class="text-3xl font-bold text-blue-700">
                             <i class="fas fa-exchange-alt mr-2"></i>測定ステータス比較
                         </h3>
-                        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700">
+                        <button onclick="closeComparisonModal()" class="text-gray-500 hover:text-gray-700">
                             <i class="fas fa-times text-3xl"></i>
                         </button>
                     </div>
@@ -281,52 +307,56 @@ async function compareMeasurements(acId) {
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">測定日</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="date" id="before-measurement-date" value="${beforeData.measurement_date || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="date" id="after-measurement-date" value="${afterData.measurement_date || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.measurement_date || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.measurement_date || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">測定者</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.measurer_name || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.measurer_name || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">メーカー</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="before-manufacturer" value="${beforeData.manufacturer || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="after-manufacturer" value="${afterData.manufacturer || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.manufacturer || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.manufacturer || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">室外機型番</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="before-outdoor-model" value="${beforeData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="after-outdoor-model" value="${afterData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.outdoor_unit_model || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.outdoor_unit_model || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">フロンガス種類</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="before-refrigerant-type" value="${beforeData.refrigerant_type || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="after-refrigerant-type" value="${afterData.refrigerant_type || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.refrigerant_type || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.refrigerant_type || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">フロンガス回収量（kg）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.01" id="before-refrigerant-recovery" value="${beforeData.refrigerant_recovery_amount || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.01" id="after-refrigerant-recovery" value="${afterData.refrigerant_recovery_amount || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.refrigerant_recovery_amount || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.refrigerant_recovery_amount || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">自然冷媒種類</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.natural_refrigerant_type || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.natural_refrigerant_type || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">自然冷媒封入量（kg）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.natural_refrigerant_amount || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.natural_refrigerant_amount || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">封入率（%）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.filling_rate || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.filling_rate || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 
@@ -336,50 +366,136 @@ async function compareMeasurements(acId) {
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">吸込温度（℃）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.1" id="before-indoor-intake-temp" value="${beforeData.indoor_intake_temp_before || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.1" id="after-indoor-intake-temp" value="${afterData.indoor_intake_temp_after || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.indoor_intake_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.indoor_intake_temp_after || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center font-bold">
                                         ${calculateDiff(afterData.indoor_intake_temp_after, beforeData.indoor_intake_temp_before)}
                                     </td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">吐出温度（℃）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.1" id="before-indoor-discharge-temp" value="${beforeData.indoor_discharge_temp_before || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.1" id="after-indoor-discharge-temp" value="${afterData.indoor_discharge_temp_after || ''}" class="w-full px-2 py-1 border rounded" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.indoor_discharge_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.indoor_discharge_temp_after || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center font-bold">
                                         ${calculateDiff(afterData.indoor_discharge_temp_after, beforeData.indoor_discharge_temp_before)}
                                     </td>
                                 </tr>
-                                
-                                <!-- 電力消費量（重要） -->
-                                <tr class="bg-yellow-50">
-                                    <td class="border border-gray-300 px-4 py-2 font-bold">電力消費量（W）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.01" id="before-power-consumption" value="${beforeData.power_consumption_before || ''}" class="w-full px-2 py-1 border rounded font-bold" onchange="updateMeasurement(${acId}, 'before')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="number" step="0.01" id="after-power-consumption" value="${afterData.power_consumption_after || ''}" class="w-full px-2 py-1 border rounded font-bold" onchange="updateMeasurement(${acId}, 'after')">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-lg ${calculateDiffClass(afterData.power_consumption_after, beforeData.power_consumption_before)}">
-                                        ${calculateDiff(afterData.power_consumption_after, beforeData.power_consumption_before, 'W')}
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">外気温（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.outdoor_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.outdoor_temp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.outdoor_temp_after, beforeData.outdoor_temp_before)}
                                     </td>
                                 </tr>
                                 
-                                <!-- 削減率 -->
+                                <!-- 室外機データ（10回分） -->
+                                <tr class="bg-gray-100">
+                                    <td colspan="4" class="border border-gray-300 px-4 py-2 font-bold text-lg">室外機測定データ（10回分）</td>
+                                </tr>
+                                ${outdoorUnitsRows}
+                                
+                                <!-- 室外機平均値 -->
+                                <tr class="bg-yellow-50">
+                                    <td class="border border-gray-300 px-4 py-2 font-bold">室外機平均周波数（Hz）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${beforeData.avg_outdoor_freq_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${afterData.avg_outdoor_freq_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.avg_outdoor_freq_after, beforeData.avg_outdoor_freq_before)}
+                                    </td>
+                                </tr>
+                                <tr class="bg-yellow-50">
+                                    <td class="border border-gray-300 px-4 py-2 font-bold">室外機平均アンペア（A）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${beforeData.avg_outdoor_amp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${afterData.avg_outdoor_amp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-lg ${calculateDiffClass(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before)}">
+                                        ${calculateDiff(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before, 'A')}
+                                    </td>
+                                </tr>
+                                
+                                <!-- 冷媒温度・配管温度 -->
+                                <tr class="bg-gray-100">
+                                    <td colspan="4" class="border border-gray-300 px-4 py-2 font-bold text-lg">冷媒・配管データ</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">吐出冷媒温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.discharge_refrigerant_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.discharge_refrigerant_temp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.discharge_refrigerant_temp_after, beforeData.discharge_refrigerant_temp_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">吸入冷媒温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.intake_refrigerant_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.intake_refrigerant_temp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.intake_refrigerant_temp_after, beforeData.intake_refrigerant_temp_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">液管温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.liquid_pipe_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.liquid_pipe_temp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.liquid_pipe_temp_after, beforeData.liquid_pipe_temp_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">ガス管温度（℃）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.gas_pipe_temp_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.gas_pipe_temp_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.gas_pipe_temp_after, beforeData.gas_pipe_temp_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">運転圧力（高）（MPa）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.operation_pressure_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.operation_pressure_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.operation_pressure_after, beforeData.operation_pressure_before)}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">運転圧力（低）（MPa）</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.operation_pressure_low_before || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.operation_pressure_low_after || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
+                                        ${calculateDiff(afterData.operation_pressure_low_after, beforeData.operation_pressure_low_before)}
+                                    </td>
+                                </tr>
+                                
+                                <!-- システム情報 -->
+                                <tr class="bg-gray-100">
+                                    <td colspan="4" class="border border-gray-300 px-4 py-2 font-bold text-lg">システム情報</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">切替システム</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.switch_system || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.switch_system || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">機器タイプ</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.equipment_type || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.equipment_type || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">備考</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.notes || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.notes || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
+                                </tr>
+                                
+                                <!-- 削減率（強調） -->
                                 <tr class="bg-green-50">
-                                    <td class="border border-gray-300 px-4 py-2 font-bold">削減率（%）</td>
+                                    <td class="border border-gray-300 px-4 py-2 font-bold text-lg">アンペア削減率</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-xl text-green-600">
-                                        ${calculateReductionRate(beforeData.power_consumption_before, afterData.power_consumption_after)}
+                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-2xl text-green-600">
+                                        ${calculateReductionRate(beforeData.avg_outdoor_amp_before, afterData.avg_outdoor_amp_after)}
                                     </td>
                                 </tr>
                             </tbody>
@@ -387,8 +503,8 @@ async function compareMeasurements(acId) {
                     </div>
                     
                     <div class="mt-6 flex justify-end gap-4">
-                        <button onclick="closeModal()" class="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600">
-                            閉じる
+                        <button onclick="closeComparisonModal()" class="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600">
+                            <i class="fas fa-times mr-2"></i>閉じる
                         </button>
                     </div>
                 </div>
@@ -396,13 +512,19 @@ async function compareMeasurements(acId) {
         `;
         
         // モーダルを表示
-        const modalDiv = document.createElement('div');
-        modalDiv.innerHTML = content;
-        document.body.appendChild(modalDiv);
+        document.body.insertAdjacentHTML('beforeend', content);
         
     } catch (error) {
         console.error('測定データ比較取得エラー:', error);
         alert('測定データの取得に失敗しました: ' + (error.response?.data?.error || error.message));
+    }
+}
+
+// 比較モーダルを閉じる専用関数
+function closeComparisonModal() {
+    const modal = document.getElementById('measurement-modal');
+    if (modal) {
+        modal.remove();
     }
 }
 
