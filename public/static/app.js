@@ -865,6 +865,7 @@ async function loadCustomerDetail(customerId) {
                                     <td class="px-4 py-2">
                                         ${ac.has_before_measurement ? `<span onclick="viewMeasurement(${ac.id}, 'before')" class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs cursor-pointer hover:bg-green-200">✓ 交換前</span>` : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs">- 交換前</span>'}
                                         ${ac.has_after_measurement ? `<span onclick="viewMeasurement(${ac.id}, 'after')" class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs ml-1 cursor-pointer hover:bg-purple-200">✓ 交換後</span>` : '<span class="bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs ml-1">- 交換後</span>'}
+                                        ${ac.has_before_measurement && ac.has_after_measurement ? `<br><button onclick="compareMeasurements(${ac.id})" class="bg-blue-600 text-white px-2 py-1 rounded text-xs mt-1 hover:bg-blue-700"><i class="fas fa-exchange-alt mr-1"></i>比較</button>` : ''}
                                     </td>
                                     <td class="px-4 py-2">
                                         ${ac.ampere_reduction_rate ? `<span class="font-bold text-blue-600">${ac.ampere_reduction_rate}%</span>` : '<span class="text-gray-400">-</span>'}
