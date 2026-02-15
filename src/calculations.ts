@@ -1,19 +1,25 @@
 import { AirConditioner } from './types';
 
 // 消費電力計算（年間kWh）
+// 冷房kWh = 冷房kW × 台数 × 稼働率% × 冷房時間/日 × 冷房日数/月 × 冷房月数/年
+// 暖房kWh = 暖房kW × 台数 × 稼働率% × 暖房時間/日 × 暖房日数/月 × 暖房月数/年
+// 年間合計kWh = 冷房kWh + 暖房kWh
 export function calculateAnnualPowerConsumption(ac: AirConditioner): number {
+  // 稼働率を0-1の範囲に正規化（100以上なら100で割る）
+  const operationRate = ac.compressor_rate > 1 ? ac.compressor_rate / 100 : ac.compressor_rate;
+  
   const coolingConsumption = 
-    ac.cooling_power * 
-    ac.unit_count * 
-    ac.compressor_rate * 
+    (ac.cooling_power || 0) * 
+    (ac.unit_count || 1) * 
+    operationRate * 
     (ac.cooling_hours_per_day || 16) * 
     (ac.cooling_days_per_month || 26) * 
     (ac.cooling_months_per_year || 5);
   
   const heatingConsumption = 
-    ac.heating_power * 
-    ac.unit_count * 
-    ac.compressor_rate * 
+    (ac.heating_power || 0) * 
+    (ac.unit_count || 1) * 
+    operationRate * 
     (ac.heating_hours_per_day || 16) * 
     (ac.heating_days_per_month || 26) * 
     (ac.heating_months_per_year || 5);

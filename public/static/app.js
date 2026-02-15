@@ -2035,20 +2035,25 @@ function generateSpecCalculationData(customer, airConditioners, currentAnalysisD
         const coolingCapacity = parseFloat(ac.rated_power_cooling) || 30.40;
         const heatingCapacity = parseFloat(ac.rated_power_heating) || 28.00;
         const units = parseInt(ac.unit_number) || 1;
-        const operationRate = '35%';
-        const operationRateValue = 0.35;
+        const operationRate = ac.compressor_rate ? (ac.compressor_rate > 1 ? ac.compressor_rate + '%' : (ac.compressor_rate * 100) + '%') : '35%';
+        const operationRateValue = ac.compressor_rate ? (ac.compressor_rate > 1 ? ac.compressor_rate / 100 : ac.compressor_rate) : 0.35;
         const refrigerant = ac.refrigerant_type || 'R410A';
         const refrigerantCharge = parseFloat(ac.standard_refrigerant_amount) || 18.5;
         const additionalCharge = parseFloat(ac.additional_refrigerant_amount) || 13.0;
-        const coolingHours = 16;
-        const coolingDays = 26;
-        const coolingMonths = 5;
-        const heatingHours = 16;
-        const heatingDays = 26;
-        const heatingMonths = 4;
         
+        // データベースから冷房・暖房の運転時間を取得（デフォルト値も設定）
+        const coolingHours = parseInt(ac.cooling_hours_per_day) || 16;
+        const coolingDays = parseInt(ac.cooling_days_per_month) || 26;
+        const coolingMonths = parseInt(ac.cooling_months_per_year) || 5;
+        const heatingHours = parseInt(ac.heating_hours_per_day) || 16;
+        const heatingDays = parseInt(ac.heating_days_per_month) || 26;
+        const heatingMonths = parseInt(ac.heating_months_per_year) || 4;
+        
+        // 計算式：冷房kWh = 冷房kW × 台数 × 稼働率% × 冷房時間/日 × 冷房日数/月 × 冷房月数/年
         const coolingUsage = Math.round(coolingCapacity * units * coolingHours * coolingDays * coolingMonths * operationRateValue);
+        // 計算式：暖房kWh = 暖房kW × 台数 × 稼働率% × 暖房時間/日 × 暖房日数/月 × 暖房月数/年
         const heatingUsage = Math.round(heatingCapacity * units * heatingHours * heatingDays * heatingMonths * operationRateValue);
+        // 年間合計kWh = 冷房kWh + 暖房kWh
         const totalUsage = coolingUsage + heatingUsage;
         
         return {
