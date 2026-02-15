@@ -509,22 +509,17 @@ app.get('/api/customers/:id', async (c) => {
 
     // 各エアコンの測定データを取得
     for (let ac of airConditioners) {
-      // 交換前データ（avg_outdoor_amp_beforeが存在）
-      const beforeData = await c.env.DB.prepare(
-        'SELECT avg_outdoor_amp_before FROM measurements WHERE air_conditioner_id = ? AND avg_outdoor_amp_before IS NOT NULL LIMIT 1'
+      // 測定データを取得（1つのレコードに交換前後の両方が含まれる）
+      const measurementData = await c.env.DB.prepare(
+        'SELECT avg_outdoor_amp_before, avg_outdoor_amp_after FROM measurements WHERE air_conditioner_id = ? LIMIT 1'
       ).bind(ac.id).first();
       
-      // 交換後データ（avg_outdoor_amp_afterが存在）
-      const afterData = await c.env.DB.prepare(
-        'SELECT avg_outdoor_amp_after FROM measurements WHERE air_conditioner_id = ? AND avg_outdoor_amp_after IS NOT NULL LIMIT 1'
-      ).bind(ac.id).first();
-      
-      ac.has_before_measurement = !!beforeData;
-      ac.has_after_measurement = !!afterData;
+      ac.has_before_measurement = !!(measurementData && measurementData.avg_outdoor_amp_before);
+      ac.has_after_measurement = !!(measurementData && measurementData.avg_outdoor_amp_after);
       
       // アンペア減少率を計算
-      if (beforeData && afterData && beforeData.avg_outdoor_amp_before && afterData.avg_outdoor_amp_after) {
-        const reduction = ((beforeData.avg_outdoor_amp_before - afterData.avg_outdoor_amp_after) / beforeData.avg_outdoor_amp_before) * 100;
+      if (measurementData && measurementData.avg_outdoor_amp_before && measurementData.avg_outdoor_amp_after) {
+        const reduction = ((measurementData.avg_outdoor_amp_before - measurementData.avg_outdoor_amp_after) / measurementData.avg_outdoor_amp_before) * 100;
         ac.ampere_reduction_rate = reduction.toFixed(1);
       } else {
         ac.ampere_reduction_rate = null;
