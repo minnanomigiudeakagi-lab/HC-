@@ -3103,6 +3103,25 @@ app.get('/report/:id/edit', async (c) => {
         const reportType = '${report.report_type}';
         const reportData = ${JSON.stringify(reportData)};
         
+        // ページ読み込み後に初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            if (reportType === 'current_analysis') {
+                // 月別使用電力量の入力欄に変更イベントを追加
+                for (let i = 0; i < 12; i++) {
+                    const input = document.getElementById(\`usage_\${i}\`);
+                    if (input) {
+                        input.addEventListener('input', recalculateCurrentAnalysis);
+                    }
+                }
+                
+                // 補正空調割合の変更イベントを追加
+                const acCorrectionRateInput = document.getElementById('acCorrectionRate');
+                if (acCorrectionRateInput) {
+                    acCorrectionRateInput.addEventListener('input', recalculateCurrentAnalysis);
+                }
+            }
+        });
+        
         // 機器追加機能（空調仕様試算用）
         window.addEquipment = function() {
             const list = document.getElementById('equipment-list');
@@ -3353,6 +3372,33 @@ app.get('/report/:id/edit', async (c) => {
             }
         }
         
+        // 現状分析データの再計算
+        function recalculateCurrentAnalysis() {
+            const monthlyUsage = [];
+            for (let i = 0; i < 12; i++) {
+                const input = document.getElementById(\`usage_\${i}\`);
+                monthlyUsage.push(parseFloat(input ? input.value : 0) || 0);
+            }
+            
+            const acCorrectionRate = parseFloat(document.getElementById('acCorrectionRate').value) || 30.0;
+            const minUsage = Math.min(...monthlyUsage);
+            const nonAcUsage = minUsage * (1 - acCorrectionRate / 100);
+            const acMonthlyUsage = monthlyUsage.map(usage => usage - nonAcUsage);
+            const totalUsage = monthlyUsage.reduce((sum, val) => sum + val, 0);
+            const totalAcUsage = acMonthlyUsage.reduce((sum, val) => sum + val, 0);
+            const totalNonAcUsage = nonAcUsage * 12;
+            
+            console.log('再計算結果:', {
+                minUsage,
+                nonAcUsage,
+                totalUsage,
+                totalAcUsage,
+                totalNonAcUsage,
+                acUsageRate: (totalAcUsage / totalUsage * 100).toFixed(1) + '%',
+                nonAcUsageRate: (totalNonAcUsage / totalUsage * 100).toFixed(1) + '%'
+            });
+        }
+        
         // 現状分析データを保存
         function saveCurrentAnalysisData() {
             const data = {...reportData};
@@ -3369,19 +3415,48 @@ app.get('/report/:id/edit', async (c) => {
                 monthlyUsage.push(parseFloat(input ? input.value : 0) || 0);
             }
             
+            // 再計算
+            const acCorrectionRate = parseFloat(document.getElementById('acCorrectionRate').value) || 30.0;
+            const minUsage = Math.min(...monthlyUsage);
+            const nonAcUsage = minUsage * (1 - acCorrectionRate / 100);
+            const acMonthlyUsage = monthlyUsage.map(usage => usage - nonAcUsage);
+            const totalUsage = monthlyUsage.reduce((sum, val) => sum + val, 0);
+            const totalAcUsage = acMonthlyUsage.reduce((sum, val) => sum + val, 0);
+            const totalNonAcUsage = nonAcUsage * 12;
+            
+            // 月ヘッダーを生成
+            const [year, month] = startMonth.split('/').map(Number);
+            const months = [];
+            for (let i = 0; i < 12; i++) {
+                const m = (month + i - 1) % 12 + 1;
+                const y = year + Math.floor((month + i - 1) / 12);
+                months.push(\`\${y}/\${m}\`);
+            }
+            
             data.currentAnalysis = {
                 ...data.currentAnalysis,
                 startMonth,
+                months,
                 powerUnitPrice: parseFloat(document.getElementById('powerUnitPrice').value) || 30.0,
                 contractPower: parseFloat(document.getElementById('contractPower').value) || 0,
                 monthlyBasicCharge: parseFloat(document.getElementById('monthlyBasicCharge').value) || 0,
-                acCorrectionRate: parseFloat(document.getElementById('acCorrectionRate').value) || 30.0,
-                co2EmissionFactor: parseFloat(document.getElementById('co2EmissionFactor').value) || 0.000434,
+                acCorrectionRate: acCorrectionRate,
+                co2Factor: parseFloat(document.getElementById('co2EmissionFactor').value) || 0.000434,
                 energySavingPrice: parseFloat(document.getElementById('energySavingPrice').value) || 0.00,
                 rate2: {
-                    ...data.currentAnalysis?.rate2,
+                    unitPrice: parseFloat(document.getElementById('powerUnitPrice').value) || 30.0,
                     monthlyUsage
-                }
+                },
+                totalMonthlyUsage: monthlyUsage,
+                totalUsage,
+                minUsage,
+                nonAcUsage,
+                acMonthlyUsage,
+                acMonthlyUsageFixed: months.map(() => nonAcUsage),
+                totalAcUsage,
+                totalNonAcUsage,
+                acUsageRate: (totalAcUsage / totalUsage * 100).toFixed(1),
+                nonAcUsageRate: (totalNonAcUsage / totalUsage * 100).toFixed(1)
             };
             
             return data;
