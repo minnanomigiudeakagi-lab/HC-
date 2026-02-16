@@ -310,8 +310,8 @@ async function compareMeasurements(acId) {
                                     <td class="border border-gray-300 px-4 py-2 text-center">
                                         <input type="date" id="comp-before-measurement-date" value="${beforeData.measurement_date || ''}" class="w-full px-2 py-1 border rounded">
                                     </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="date" id="comp-after-measurement-date" value="${afterData.measurement_date || ''}" class="w-full px-2 py-1 border rounded">
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
+                                        ${afterData.measurement_date || '-'}
                                     </td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
@@ -320,8 +320,8 @@ async function compareMeasurements(acId) {
                                     <td class="border border-gray-300 px-4 py-2 text-center">
                                         <input type="text" id="comp-before-measurer" value="${beforeData.measurer_name || ''}" class="w-full px-2 py-1 border rounded">
                                     </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-after-measurer" value="${afterData.measurer_name || ''}" class="w-full px-2 py-1 border rounded">
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
+                                        ${afterData.measurer_name || '-'}
                                     </td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
@@ -330,8 +330,8 @@ async function compareMeasurements(acId) {
                                     <td class="border border-gray-300 px-4 py-2 text-center">
                                         <input type="text" id="comp-before-manufacturer" value="${beforeData.manufacturer || ''}" class="w-full px-2 py-1 border rounded">
                                     </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-after-manufacturer" value="${afterData.manufacturer || ''}" class="w-full px-2 py-1 border rounded">
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
+                                        ${afterData.manufacturer || '-'}
                                     </td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
@@ -340,8 +340,8 @@ async function compareMeasurements(acId) {
                                     <td class="border border-gray-300 px-4 py-2 text-center">
                                         <input type="text" id="comp-before-outdoor-model" value="${beforeData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded">
                                     </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-after-outdoor-model" value="${afterData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded">
+                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
+                                        ${afterData.outdoor_unit_model || '-'}
                                     </td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
@@ -550,42 +550,27 @@ function closeComparisonModal() {
 // 測定ステータス比較データを保存
 async function saveMeasurementComparison(acId) {
     try {
-        // 測定データIDを取得
-        const beforeResponse = await axios.get(`/api/measurements/ac/${acId}/before`);
-        const afterResponse = await axios.get(`/api/measurements/ac/${acId}/after`);
+        // 測定データを取得（交換前と交換後は同じレコード）
+        const response = await axios.get(`/api/measurements/ac/${acId}/before`);
+        const measurementData = response.data;
         
-        const beforeData = beforeResponse.data;
-        const afterData = afterResponse.data;
-        
-        if (!beforeData || !afterData) {
+        if (!measurementData) {
             alert('測定データが見つかりません');
             return;
         }
         
-        // 編集された値を取得（基本情報のみ）
-        const beforeUpdate = {
-            measurement_date: document.getElementById('comp-before-measurement-date')?.value || beforeData.measurement_date,
-            measurer_name: document.getElementById('comp-before-measurer')?.value || beforeData.measurer_name,
-            manufacturer: document.getElementById('comp-before-manufacturer')?.value || beforeData.manufacturer,
-            outdoor_unit_model: document.getElementById('comp-before-outdoor-model')?.value || beforeData.outdoor_unit_model
+        // 編集された基本情報のみを取得（これらは交換前列のみ編集可能）
+        const updatedData = {
+            measurement_date: document.getElementById('comp-before-measurement-date')?.value || measurementData.measurement_date,
+            measurer_name: document.getElementById('comp-before-measurer')?.value || measurementData.measurer_name,
+            manufacturer: document.getElementById('comp-before-manufacturer')?.value || measurementData.manufacturer,
+            outdoor_unit_model: document.getElementById('comp-before-outdoor-model')?.value || measurementData.outdoor_unit_model
         };
         
-        const afterUpdate = {
-            measurement_date: document.getElementById('comp-after-measurement-date')?.value || afterData.measurement_date,
-            measurer_name: document.getElementById('comp-after-measurer')?.value || afterData.measurer_name,
-            manufacturer: document.getElementById('comp-after-manufacturer')?.value || afterData.manufacturer,
-            outdoor_unit_model: document.getElementById('comp-after-outdoor-model')?.value || afterData.outdoor_unit_model
-        };
-        
-        // データを更新（PUTエンドポイントが必要）
-        await axios.put(`/api/measurements/${beforeData.id}`, {
-            ...beforeData,
-            ...beforeUpdate
-        });
-        
-        await axios.put(`/api/measurements/${afterData.id}`, {
-            ...afterData,
-            ...afterUpdate
+        // データを更新（1つのレコードのみ）
+        await axios.put(`/api/measurements/${measurementData.id}`, {
+            ...measurementData,
+            ...updatedData
         });
         
         alert('測定データを保存しました');
