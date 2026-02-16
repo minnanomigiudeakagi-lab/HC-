@@ -1082,39 +1082,86 @@ app.put('/api/measurements/:id', async (c) => {
     const id = c.req.param('id');
     const data = await c.req.json();
     
-    // 削減率を自動計算
-    let reductionRate = data.power_reduction_rate;
-    if (data.before_power_consumption && data.after_power_consumption) {
-      reductionRate = ((data.before_power_consumption - data.after_power_consumption) / 
-                       data.before_power_consumption) * 100;
-    }
-    
     await c.env.DB.prepare(`
       UPDATE measurements SET
-        measurement_date = ?, before_power_consumption = ?,
-        after_power_consumption = ?, power_reduction_rate = ?,
-        before_temperature = ?, after_temperature = ?,
-        before_pressure = ?, after_pressure = ?,
-        work_status = ?, notes = ?,
+        measurement_date = ?,
+        measurer_name = ?,
+        manufacturer = ?,
+        outdoor_unit_model = ?,
+        refrigerant_type = ?,
+        refrigerant_recovery_amount = ?,
+        natural_refrigerant_type = ?,
+        natural_refrigerant_amount = ?,
+        filling_rate = ?,
+        indoor_intake_temp_before = ?,
+        indoor_discharge_temp_before = ?,
+        outdoor_temp_before = ?,
+        indoor_intake_temp_after = ?,
+        indoor_discharge_temp_after = ?,
+        outdoor_temp_after = ?,
+        avg_outdoor_freq_before = ?,
+        avg_outdoor_amp_before = ?,
+        avg_outdoor_freq_after = ?,
+        avg_outdoor_amp_after = ?,
+        discharge_refrigerant_temp_before = ?,
+        intake_refrigerant_temp_before = ?,
+        liquid_pipe_temp_before = ?,
+        gas_pipe_temp_before = ?,
+        operation_pressure_before = ?,
+        operation_pressure_low_before = ?,
+        discharge_refrigerant_temp_after = ?,
+        intake_refrigerant_temp_after = ?,
+        liquid_pipe_temp_after = ?,
+        gas_pipe_temp_after = ?,
+        operation_pressure_after = ?,
+        operation_pressure_low_after = ?,
+        switch_system = ?,
+        equipment_type = ?,
+        notes = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
-      data.measurement_date,
-      data.before_power_consumption || null,
-      data.after_power_consumption || null,
-      reductionRate || null,
-      data.before_temperature || null,
-      data.after_temperature || null,
-      data.before_pressure || null,
-      data.after_pressure || null,
-      data.work_status,
+      data.measurement_date || null,
+      data.measurer_name || null,
+      data.manufacturer || null,
+      data.outdoor_unit_model || null,
+      data.refrigerant_type || null,
+      data.refrigerant_recovery_amount || null,
+      data.natural_refrigerant_type || null,
+      data.natural_refrigerant_amount || null,
+      data.filling_rate || null,
+      data.indoor_intake_temp_before || null,
+      data.indoor_discharge_temp_before || null,
+      data.outdoor_temp_before || null,
+      data.indoor_intake_temp_after || null,
+      data.indoor_discharge_temp_after || null,
+      data.outdoor_temp_after || null,
+      data.avg_outdoor_freq_before || null,
+      data.avg_outdoor_amp_before || null,
+      data.avg_outdoor_freq_after || null,
+      data.avg_outdoor_amp_after || null,
+      data.discharge_refrigerant_temp_before || null,
+      data.intake_refrigerant_temp_before || null,
+      data.liquid_pipe_temp_before || null,
+      data.gas_pipe_temp_before || null,
+      data.operation_pressure_before || null,
+      data.operation_pressure_low_before || null,
+      data.discharge_refrigerant_temp_after || null,
+      data.intake_refrigerant_temp_after || null,
+      data.liquid_pipe_temp_after || null,
+      data.gas_pipe_temp_after || null,
+      data.operation_pressure_after || null,
+      data.operation_pressure_low_after || null,
+      data.switch_system || null,
+      data.equipment_type || null,
       data.notes || null,
       id
     ).run();
 
     return c.json({ success: true });
   } catch (error) {
-    return c.json({ error: '測定データ更新エラー' }, 500);
+    console.error('測定データ更新エラー:', error);
+    return c.json({ error: '測定データ更新エラー', details: error.message }, 500);
   }
 });
 
