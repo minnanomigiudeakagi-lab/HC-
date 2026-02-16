@@ -1463,6 +1463,56 @@ app.get('/', (c) => {
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 印刷用スタイル */
+        @media print {
+            /* 印刷時に非表示にする要素 */
+            .no-print {
+                display: none !important;
+            }
+            
+            /* 印刷時のみ表示 */
+            .print-only {
+                display: block !important;
+            }
+            
+            /* モーダルの背景を白に */
+            #measurement-modal {
+                position: static !important;
+                background: white !important;
+            }
+            
+            /* モーダルのコンテンツを全幅に */
+            #measurement-modal > div {
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                padding: 20px !important;
+            }
+            
+            /* テーブルのフォントサイズを調整 */
+            table {
+                font-size: 10pt !important;
+            }
+            
+            /* 改ページを防ぐ */
+            table, tr, td, th {
+                page-break-inside: avoid !important;
+            }
+            
+            /* 背景色を印刷 */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+        
+        /* 通常表示時は印刷専用要素を非表示 */
+        .print-only {
+            display: none;
+        }
+    </style>
 </head>
 <body class="bg-gray-50">
     <div id="app" class="min-h-screen">

@@ -250,7 +250,7 @@ async function compareMeasurements(acId) {
         const beforeData = beforeResponse.data;
         const afterData = afterResponse.data;
         
-        // 室外機データ10回分を生成
+        // 室外機データ10回分を生成（周波数とアンペアを横並びで表示）
         let outdoorUnitsRows = '';
         for (let i = 1; i <= 10; i++) {
             const beforeFreq = beforeData[`outdoor_freq_${i}_before`];
@@ -261,16 +261,25 @@ async function compareMeasurements(acId) {
             if (beforeFreq || beforeAmp || afterFreq || afterAmp) {
                 outdoorUnitsRows += `
                     <tr>
-                        <td class="border border-gray-300 px-4 py-2">室外機${i} - 周波数（Hz）</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center">${beforeFreq || '-'}</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center">${afterFreq || '-'}</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center font-bold">${calculateDiff(afterFreq, beforeFreq)}</td>
-                    </tr>
-                    <tr>
-                        <td class="border border-gray-300 px-4 py-2">室外機${i} - アンペア（A）</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center">${beforeAmp || '-'}</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center">${afterAmp || '-'}</td>
-                        <td class="border border-gray-300 px-4 py-2 text-center font-bold">${calculateDiff(afterAmp, beforeAmp)}</td>
+                        <td class="border border-gray-300 px-3 py-2 font-semibold">室外機${i}</td>
+                        <td class="border border-gray-300 px-2 py-2">
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div><span class="font-medium">Hz:</span> ${beforeFreq || '-'}</div>
+                                <div><span class="font-medium">A:</span> ${beforeAmp || '-'}</div>
+                            </div>
+                        </td>
+                        <td class="border border-gray-300 px-2 py-2">
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div><span class="font-medium">Hz:</span> ${afterFreq || '-'}</div>
+                                <div><span class="font-medium">A:</span> ${afterAmp || '-'}</div>
+                            </div>
+                        </td>
+                        <td class="border border-gray-300 px-2 py-2">
+                            <div class="grid grid-cols-2 gap-2 text-sm font-bold">
+                                <div>${calculateDiff(afterFreq, beforeFreq)}</div>
+                                <div class="${calculateDiffClass(afterAmp, beforeAmp)}">${calculateDiff(afterAmp, beforeAmp)}</div>
+                            </div>
+                        </td>
                     </tr>
                 `;
             }
@@ -280,13 +289,21 @@ async function compareMeasurements(acId) {
         const content = `
             <div id="measurement-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onclick="event.target.id === 'measurement-modal' && closeComparisonModal()">
                 <div class="bg-white rounded-lg shadow-xl max-w-7xl max-h-[95vh] overflow-y-auto p-6 w-full mx-4" onclick="event.stopPropagation()">
-                    <div class="flex justify-between items-center mb-6">
+                    <div class="flex justify-between items-center mb-6 no-print">
                         <h3 class="text-3xl font-bold text-blue-700">
                             <i class="fas fa-exchange-alt mr-2"></i>測定ステータス比較
                         </h3>
-                        <button onclick="closeComparisonModal()" class="text-gray-500 hover:text-gray-700">
-                            <i class="fas fa-times text-3xl"></i>
-                        </button>
+                        <div class="flex gap-2">
+                            <button onclick="window.print()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
+                                <i class="fas fa-print mr-2"></i>印刷
+                            </button>
+                            <button onclick="closeComparisonModal()" class="text-gray-500 hover:text-gray-700">
+                                <i class="fas fa-times text-3xl"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="print-only mb-4">
+                        <h2 class="text-2xl font-bold text-center">測定ステータス比較表</h2>
                     </div>
                     
                     <!-- 比較テーブル -->
@@ -307,42 +324,26 @@ async function compareMeasurements(acId) {
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">測定日</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="date" id="comp-before-measurement-date" value="${beforeData.measurement_date || ''}" class="w-full px-2 py-1 border rounded">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
-                                        ${afterData.measurement_date || '-'}
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.measurement_date || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.measurement_date || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">測定者</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-before-measurer" value="${beforeData.measurer_name || ''}" class="w-full px-2 py-1 border rounded">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
-                                        ${afterData.measurer_name || '-'}
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.measurer_name || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.measurer_name || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">メーカー</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-before-manufacturer" value="${beforeData.manufacturer || ''}" class="w-full px-2 py-1 border rounded">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
-                                        ${afterData.manufacturer || '-'}
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.manufacturer || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.manufacturer || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
                                     <td class="border border-gray-300 px-4 py-2">室外機型番</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center">
-                                        <input type="text" id="comp-before-outdoor-model" value="${beforeData.outdoor_unit_model || ''}" class="w-full px-2 py-1 border rounded">
-                                    </td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center text-gray-600">
-                                        ${afterData.outdoor_unit_model || '-'}
-                                    </td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${beforeData.outdoor_unit_model || '-'}</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">${afterData.outdoor_unit_model || '-'}</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 <tr>
@@ -413,19 +414,26 @@ async function compareMeasurements(acId) {
                                 
                                 <!-- 室外機平均値 -->
                                 <tr class="bg-yellow-50">
-                                    <td class="border border-gray-300 px-4 py-2 font-bold">室外機平均周波数（Hz）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${beforeData.avg_outdoor_freq_before || '-'}</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${afterData.avg_outdoor_freq_after || '-'}</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">
-                                        ${calculateDiff(afterData.avg_outdoor_freq_after, beforeData.avg_outdoor_freq_before)}
+                                    <td class="border border-gray-300 px-3 py-2 font-bold">室外機平均値</td>
+                                    <td class="border border-gray-300 px-2 py-2">
+                                        <div class="grid grid-cols-2 gap-2 text-sm font-bold">
+                                            <div><span class="font-semibold">Hz:</span> ${beforeData.avg_outdoor_freq_before || '-'}</div>
+                                            <div><span class="font-semibold">A:</span> ${beforeData.avg_outdoor_amp_before || '-'}</div>
+                                        </div>
                                     </td>
-                                </tr>
-                                <tr class="bg-yellow-50">
-                                    <td class="border border-gray-300 px-4 py-2 font-bold">室外機平均アンペア（A）</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${beforeData.avg_outdoor_amp_before || '-'}</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold">${afterData.avg_outdoor_amp_after || '-'}</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-lg ${calculateDiffClass(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before)}">
-                                        ${calculateDiff(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before, 'A')}
+                                    <td class="border border-gray-300 px-2 py-2">
+                                        <div class="grid grid-cols-2 gap-2 text-sm font-bold">
+                                            <div><span class="font-semibold">Hz:</span> ${afterData.avg_outdoor_freq_after || '-'}</div>
+                                            <div><span class="font-semibold">A:</span> ${afterData.avg_outdoor_amp_after || '-'}</div>
+                                        </div>
+                                    </td>
+                                    <td class="border border-gray-300 px-2 py-2">
+                                        <div class="grid grid-cols-2 gap-2 text-sm font-bold">
+                                            <div>${calculateDiff(afterData.avg_outdoor_freq_after, beforeData.avg_outdoor_freq_before)}</div>
+                                            <div class="text-lg ${calculateDiffClass(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before)}">
+                                                ${calculateDiff(afterData.avg_outdoor_amp_after, beforeData.avg_outdoor_amp_before, 'A')}
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                                 
@@ -518,10 +526,7 @@ async function compareMeasurements(acId) {
                         </table>
                     </div>
                     
-                    <div class="mt-6 flex justify-end gap-4">
-                        <button onclick="saveMeasurementComparison(${acId})" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
-                            <i class="fas fa-save mr-2"></i>保存
-                        </button>
+                    <div class="mt-6 flex justify-end gap-4 no-print">
                         <button onclick="closeComparisonModal()" class="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600">
                             <i class="fas fa-times mr-2"></i>閉じる
                         </button>
