@@ -434,6 +434,9 @@ app.use('/api/*', cors());
 // 静的ファイル配信
 app.use('/static/*', serveStatic({ root: './public' }));
 
+// admin画面と manual画面は別途処理
+// （開発環境ではserveStaticでエラーが発生するため、ビルド後のdist/に配置して配信）
+
 // manual.htmlの配信（serveStaticの代わりに直接レスポンス）
 app.get('/manual.html', async (c) => {
   // manual.htmlの内容を直接返す
@@ -5929,5 +5932,406 @@ function renderCustomerProposal(data: any): string {
     </div>
   `;
 }
+
+// ============================================
+// 管理画面API
+// ============================================
+
+// 管理者認証ミドルウェア
+const requireAdmin = async (c: any, next: any) => {
+  // 簡易的な認証チェック（本番環境では JWT トークンなどを使用）
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return c.json({ error: '認証が必要です' }, 401);
+  }
+  
+  // TODO: JWTトークン検証をここに追加
+  // 現在は簡易実装
+  await next();
+};
+
+// 組織一覧取得
+app.get('/api/admin/organizations', async (c) => {
+  try {
+    const organizations = await c.env.DB.prepare(`
+      SELECT o.*, 
+        (SELECT name FROM organizations WHERE id = o.parent_id) as parent_name,
+        (SELECT COUNT(*) FROM user_organizations uo WHERE uo.organization_id = o.id) as member_count
+      FROM organizations o
+      ORDER BY o.name
+    `).all();
+    
+    return c.json({ organizations: organizations.results || [] });
+  } catch (error) {
+    console.error('Error fetching organizations:', error);
+    return c.json({ error: '組織の取得に失敗しました' }, 500);
+  }
+});
+
+// 組織作成
+app.post('/api/admin/organizations', async (c) => {
+  try {
+    const { name, parent_id, description } = await c.req.json();
+    
+    const result = await c.env.DB.prepare(`
+      INSERT INTO organizations (name, parent_id, description)
+      VALUES (?, ?, ?)
+    `).bind(name, parent_id || null, description || null).run();
+    
+    return c.json({ success: true, id: result.meta.last_row_id });
+  } catch (error) {
+    console.error('Error creating organization:', error);
+    return c.json({ error: '組織の作成に失敗しました' }, 500);
+  }
+});
+
+// 組織更新
+app.put('/api/admin/organizations/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const { name, parent_id, description } = await c.req.json();
+    
+    await c.env.DB.prepare(`
+      UPDATE organizations 
+      SET name = ?, parent_id = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(name, parent_id || null, description || null, id).run();
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error updating organization:', error);
+    return c.json({ error: '組織の更新に失敗しました' }, 500);
+  }
+});
+
+// 組織削除
+app.delete('/api/admin/organizations/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await c.env.DB.prepare('DELETE FROM organizations WHERE id = ?').bind(id).run();
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting organization:', error);
+    return c.json({ error: '組織の削除に失敗しました' }, 500);
+  }
+});
+
+// 組織のメンバー一覧取得
+app.get('/api/admin/organizations/:id/members', async (c) => {
+  try {
+    const id = c.req.param('id');
+    
+    const members = await c.env.DB.prepare(`
+      SELECT u.id, u.username, u.email, u.status, r.display_name as role_name
+      FROM users u
+      INNER JOIN user_organizations uo ON u.id = uo.user_id
+      LEFT JOIN roles r ON u.role_id = r.id
+      WHERE uo.organization_id = ?
+      ORDER BY u.username
+    `).bind(id).all();
+    
+    return c.json({ members: members.results || [] });
+  } catch (error) {
+    console.error('Error fetching organization members:', error);
+    return c.json({ error: 'メンバーの取得に失敗しました' }, 500);
+  }
+});
+
+// 組織にメンバーを追加
+app.post('/api/admin/organizations/:id/members', async (c) => {
+  try {
+    const orgId = c.req.param('id');
+    const { user_ids } = await c.req.json();
+    
+    // 既存の関連をチェックして重複を避ける
+    for (const userId of user_ids) {
+      await c.env.DB.prepare(`
+        INSERT OR IGNORE INTO user_organizations (user_id, organization_id)
+        VALUES (?, ?)
+      `).bind(userId, orgId).run();
+    }
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error adding members to organization:', error);
+    return c.json({ error: 'メンバーの追加に失敗しました' }, 500);
+  }
+});
+
+// 組織からメンバーを削除
+app.delete('/api/admin/organizations/:orgId/members/:userId', async (c) => {
+  try {
+    const orgId = c.req.param('orgId');
+    const userId = c.req.param('userId');
+    
+    await c.env.DB.prepare(`
+      DELETE FROM user_organizations 
+      WHERE user_id = ? AND organization_id = ?
+    `).bind(userId, orgId).run();
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error removing member from organization:', error);
+    return c.json({ error: 'メンバーの削除に失敗しました' }, 500);
+  }
+});
+
+// ロール一覧取得
+app.get('/api/admin/roles', async (c) => {
+  try {
+    const roles = await c.env.DB.prepare(`
+      SELECT r.*,
+        (SELECT COUNT(*) FROM users WHERE role_id = r.id) as user_count
+      FROM roles r
+      ORDER BY r.id
+    `).all();
+    
+    return c.json({ roles: roles.results || [] });
+  } catch (error) {
+    console.error('Error fetching roles:', error);
+    return c.json({ error: 'ロールの取得に失敗しました' }, 500);
+  }
+});
+
+// ロール作成
+app.post('/api/admin/roles', async (c) => {
+  try {
+    const { name, display_name, description } = await c.req.json();
+    
+    const result = await c.env.DB.prepare(`
+      INSERT INTO roles (name, display_name, description)
+      VALUES (?, ?, ?)
+    `).bind(name, display_name, description || null).run();
+    
+    return c.json({ success: true, id: result.meta.last_row_id });
+  } catch (error) {
+    console.error('Error creating role:', error);
+    return c.json({ error: 'ロールの作成に失敗しました' }, 500);
+  }
+});
+
+// ロール更新
+app.put('/api/admin/roles/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const { name, display_name, description } = await c.req.json();
+    
+    await c.env.DB.prepare(`
+      UPDATE roles 
+      SET name = ?, display_name = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(name, display_name, description || null, id).run();
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error updating role:', error);
+    return c.json({ error: 'ロールの更新に失敗しました' }, 500);
+  }
+});
+
+// ロール削除
+app.delete('/api/admin/roles/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await c.env.DB.prepare('DELETE FROM roles WHERE id = ?').bind(id).run();
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting role:', error);
+    return c.json({ error: 'ロールの削除に失敗しました' }, 500);
+  }
+});
+
+// ロールの権限一覧取得
+app.get('/api/admin/roles/:id/permissions', async (c) => {
+  try {
+    const roleId = c.req.param('id');
+    
+    const permissions = await c.env.DB.prepare(`
+      SELECT p.*, 
+        CASE WHEN rp.id IS NOT NULL THEN 1 ELSE 0 END as granted
+      FROM permissions p
+      LEFT JOIN role_permissions rp ON p.id = rp.permission_id AND rp.role_id = ?
+      ORDER BY p.resource, p.action
+    `).bind(roleId).all();
+    
+    return c.json({ permissions: permissions.results || [] });
+  } catch (error) {
+    console.error('Error fetching role permissions:', error);
+    return c.json({ error: '権限の取得に失敗しました' }, 500);
+  }
+});
+
+// ロールに権限を付与
+app.post('/api/admin/roles/:id/permissions', async (c) => {
+  try {
+    const roleId = c.req.param('id');
+    const { permission_ids } = await c.req.json();
+    
+    // 既存の権限をすべて削除
+    await c.env.DB.prepare('DELETE FROM role_permissions WHERE role_id = ?').bind(roleId).run();
+    
+    // 新しい権限を追加
+    for (const permissionId of permission_ids) {
+      await c.env.DB.prepare(`
+        INSERT INTO role_permissions (role_id, permission_id)
+        VALUES (?, ?)
+      `).bind(roleId, permissionId).run();
+    }
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error updating role permissions:', error);
+    return c.json({ error: '権限の更新に失敗しました' }, 500);
+  }
+});
+
+// 権限一覧取得
+app.get('/api/admin/permissions', async (c) => {
+  try {
+    const permissions = await c.env.DB.prepare(`
+      SELECT * FROM permissions
+      ORDER BY resource, action
+    `).all();
+    
+    return c.json({ permissions: permissions.results || [] });
+  } catch (error) {
+    console.error('Error fetching permissions:', error);
+    return c.json({ error: '権限の取得に失敗しました' }, 500);
+  }
+});
+
+// ユーザー一覧取得（管理画面用）
+app.get('/api/admin/users', async (c) => {
+  try {
+    const users = await c.env.DB.prepare(`
+      SELECT u.*, r.display_name as role_name,
+        GROUP_CONCAT(o.name, ', ') as organization_names
+      FROM users u
+      LEFT JOIN roles r ON u.role_id = r.id
+      LEFT JOIN user_organizations uo ON u.id = uo.user_id
+      LEFT JOIN organizations o ON uo.organization_id = o.id
+      GROUP BY u.id
+      ORDER BY u.created_at DESC
+    `).all();
+    
+    return c.json({ users: users.results || [] });
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    return c.json({ error: 'ユーザーの取得に失敗しました' }, 500);
+  }
+});
+
+// ユーザー作成
+app.post('/api/admin/users', async (c) => {
+  try {
+    const { username, password, email, role_id, company_name, organization_ids } = await c.req.json();
+    
+    // ユーザー作成
+    const result = await c.env.DB.prepare(`
+      INSERT INTO users (username, password_hash, email, role_id, company_name, status)
+      VALUES (?, ?, ?, ?, ?, 'active')
+    `).bind(username, password, email || null, role_id, company_name || null).run();
+    
+    const userId = result.meta.last_row_id;
+    
+    // 組織に所属
+    if (organization_ids && organization_ids.length > 0) {
+      for (const orgId of organization_ids) {
+        await c.env.DB.prepare(`
+          INSERT INTO user_organizations (user_id, organization_id)
+          VALUES (?, ?)
+        `).bind(userId, orgId).run();
+      }
+    }
+    
+    return c.json({ success: true, id: userId });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    return c.json({ error: 'ユーザーの作成に失敗しました' }, 500);
+  }
+});
+
+// ユーザー更新
+app.put('/api/admin/users/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const { username, password, email, role_id, company_name, status, organization_ids } = await c.req.json();
+    
+    // パスワードが空でない場合のみ更新
+    if (password && password.trim() !== '') {
+      await c.env.DB.prepare(`
+        UPDATE users 
+        SET username = ?, password_hash = ?, email = ?, role_id = ?, 
+            company_name = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(username, password, email || null, role_id, company_name || null, status, id).run();
+    } else {
+      await c.env.DB.prepare(`
+        UPDATE users 
+        SET username = ?, email = ?, role_id = ?, 
+            company_name = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).bind(username, email || null, role_id, company_name || null, status, id).run();
+    }
+    
+    // 組織の更新
+    if (organization_ids !== undefined) {
+      // 既存の組織関連を削除
+      await c.env.DB.prepare('DELETE FROM user_organizations WHERE user_id = ?').bind(id).run();
+      
+      // 新しい組織を追加
+      if (organization_ids && organization_ids.length > 0) {
+        for (const orgId of organization_ids) {
+          await c.env.DB.prepare(`
+            INSERT INTO user_organizations (user_id, organization_id)
+            VALUES (?, ?)
+          `).bind(id, orgId).run();
+        }
+      }
+    }
+    
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error updating user:', error);
+    return c.json({ error: 'ユーザーの更新に失敗しました' }, 500);
+  }
+});
+
+// ユーザー削除
+app.delete('/api/admin/users/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    return c.json({ error: 'ユーザーの削除に失敗しました' }, 500);
+  }
+});
+
+// ユーザーの組織一覧取得
+app.get('/api/admin/users/:id/organizations', async (c) => {
+  try {
+    const userId = c.req.param('id');
+    
+    const organizations = await c.env.DB.prepare(`
+      SELECT o.*
+      FROM organizations o
+      INNER JOIN user_organizations uo ON o.id = uo.organization_id
+      WHERE uo.user_id = ?
+      ORDER BY o.name
+    `).bind(userId).all();
+    
+    return c.json({ organizations: organizations.results || [] });
+  } catch (error) {
+    console.error('Error fetching user organizations:', error);
+    return c.json({ error: '組織の取得に失敗しました' }, 500);
+  }
+});
+
+// 管理画面 (/admin) へのリダイレクト
+app.get('/admin', (c) => {
+  return c.redirect('/admin.html');
+});
 
 export default app;

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理画面 - エアコンレトロフィットCRM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-100">
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-shield-alt text-3xl"></i>
+                    <div>
+                        <h1 class="text-2xl font-bold">管理画面</h1>
+                        <p class="text-sm text-indigo-100">エアコンレトロフィットCRM</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <a href="/" class="hover:text-indigo-200 transition">
+                        <i class="fas fa-home mr-2"></i>メインシステムへ
+                    </a>
+                    <button onclick="logout()" class="bg-white text-indigo-600 px-4 py-2 rounded-lg hover:bg-indigo-50 transition">
+                        <i class="fas fa-sign-out-alt mr-2"></i>ログアウト
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ナビゲーションタブ -->
+    <nav class="bg-white shadow-md">
+        <div class="container mx-auto px-4">
+            <div class="flex space-x-1">
+                <button onclick="showTab('users')" id="tab-users" class="tab-button px-6 py-3 font-semibold text-gray-600 hover:text-indigo-600 border-b-2 border-transparent hover:border-indigo-600 transition">
+                    <i class="fas fa-users mr-2"></i>ユーザー管理
+                </button>
+                <button onclick="showTab('organizations')" id="tab-organizations" class="tab-button px-6 py-3 font-semibold text-gray-600 hover:text-indigo-600 border-b-2 border-transparent hover:border-indigo-600 transition">
+                    <i class="fas fa-building mr-2"></i>組織管理
+                </button>
+                <button onclick="showTab('roles')" id="tab-roles" class="tab-button px-6 py-3 font-semibold text-gray-600 hover:text-indigo-600 border-b-2 border-transparent hover:border-indigo-600 transition">
+                    <i class="fas fa-user-tag mr-2"></i>ロール・権限管理
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- メインコンテンツ -->
+    <main class="container mx-auto px-4 py-8">
+        
+        <!-- ユーザー管理 -->
+        <div id="content-users" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-users mr-2 text-indigo-600"></i>ユーザー管理
+                    </h2>
+                    <button onclick="showUserModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>新規ユーザー作成
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ID</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ユーザー名</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">メールアドレス</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ロール</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">所属組織</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ステータス</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body" class="divide-y divide-gray-200">
+                            <!-- ユーザーリストがここに表示されます -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 組織管理 -->
+        <div id="content-organizations" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-building mr-2 text-indigo-600"></i>組織管理
+                    </h2>
+                    <button onclick="showOrganizationModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>新規組織作成
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ID</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">組織名</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">親組織</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">メンバー数</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">説明</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="organizations-table-body" class="divide-y divide-gray-200">
+                            <!-- 組織リストがここに表示されます -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ロール・権限管理 -->
+        <div id="content-roles" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-user-tag mr-2 text-indigo-600"></i>ロール・権限管理
+                    </h2>
+                    <button onclick="showRoleModal()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                        <i class="fas fa-plus mr-2"></i>新規ロール作成
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ID</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ロール名</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">表示名</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">説明</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">ユーザー数</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roles-table-body" class="divide-y divide-gray-200">
+                            <!-- ロールリストがここに表示されます -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ユーザー作成/編集モーダル -->
+    <div id="user-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="user-modal-title">新規ユーザー作成</h3>
+            <form id="user-form" class="space-y-4">
+                <input type="hidden" id="user-id">
+                
+                <div>
+                    <label class="block text-sm font-semibold mb-1">ユーザー名 <span class="text-red-500">*</span></label>
+                    <input type="text" id="user-username" required class="w-full border rounded px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">パスワード <span class="text-red-500" id="password-required">*</span></label>
+                    <input type="password" id="user-password" class="w-full border rounded px-3 py-2">
+                    <p class="text-xs text-gray-500 mt-1" id="password-hint">編集時は空欄で変更なし</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">メールアドレス</label>
+                    <input type="email" id="user-email" class="w-full border rounded px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">ロール <span class="text-red-500">*</span></label>
+                    <select id="user-role" required class="w-full border rounded px-3 py-2">
+                        <option value="">選択してください</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">会社名</label>
+                    <input type="text" id="user-company" class="w-full border rounded px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">所属組織</label>
+                    <div id="user-organizations" class="border rounded p-3 max-h-40 overflow-y-auto space-y-2">
+                        <!-- 組織チェックボックスがここに表示されます -->
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">ステータス</label>
+                    <select id="user-status" class="w-full border rounded px-3 py-2">
+                        <option value="active">有効</option>
+                        <option value="inactive">無効</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="closeUserModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 組織作成/編集モーダル -->
+    <div id="organization-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-lg w-full">
+            <h3 class="text-xl font-bold mb-4" id="organization-modal-title">新規組織作成</h3>
+            <form id="organization-form" class="space-y-4">
+                <input type="hidden" id="organization-id">
+                
+                <div>
+                    <label class="block text-sm font-semibold mb-1">組織名 <span class="text-red-500">*</span></label>
+                    <input type="text" id="organization-name" required class="w-full border rounded px-3 py-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">親組織</label>
+                    <select id="organization-parent" class="w-full border rounded px-3 py-2">
+                        <option value="">なし（最上位組織）</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">説明</label>
+                    <textarea id="organization-description" rows="3" class="w-full border rounded px-3 py-2"></textarea>
+                </div>
+
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="closeOrganizationModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 組織メンバー管理モーダル -->
+    <div id="org-members-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="org-members-title">組織メンバー管理</h3>
+            <input type="hidden" id="org-members-org-id">
+            
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <!-- すべてのユーザー -->
+                <div>
+                    <h4 class="font-semibold mb-2">すべてのユーザー</h4>
+                    <input type="text" id="all-users-search" placeholder="検索..." class="w-full border rounded px-3 py-2 mb-2">
+                    <div id="all-users-list" class="border rounded p-2 h-96 overflow-y-auto space-y-1">
+                        <!-- ユーザーリストがここに表示されます -->
+                    </div>
+                    <button type="button" onclick="addSelectedUsers()" class="mt-2 w-full bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+                        <i class="fas fa-arrow-right mr-2"></i>追加
+                    </button>
+                </div>
+
+                <!-- 組織のメンバー -->
+                <div>
+                    <h4 class="font-semibold mb-2">組織のメンバー</h4>
+                    <input type="text" id="org-members-search" placeholder="検索..." class="w-full border rounded px-3 py-2 mb-2">
+                    <div id="org-members-list" class="border rounded p-2 h-96 overflow-y-auto space-y-1">
+                        <!-- メンバーリストがここに表示されます -->
+                    </div>
+                    <button type="button" onclick="removeSelectedMembers()" class="mt-2 w-full bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">
+                        <i class="fas fa-arrow-left mr-2"></i>削除
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex gap-2 justify-end">
+                <button type="button" onclick="closeOrgMembersModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ロール作成/編集モーダル -->
+    <div id="role-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-lg w-full">
+            <h3 class="text-xl font-bold mb-4" id="role-modal-title">新規ロール作成</h3>
+            <form id="role-form" class="space-y-4">
+                <input type="hidden" id="role-id">
+                
+                <div>
+                    <label class="block text-sm font-semibold mb-1">ロール名（英数字） <span class="text-red-500">*</span></label>
+                    <input type="text" id="role-name" required pattern="[a-z_]+" class="w-full border rounded px-3 py-2">
+                    <p class="text-xs text-gray-500">例: sales_manager</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">表示名 <span class="text-red-500">*</span></label>
+                    <input type="text" id="role-display-name" required class="w-full border rounded px-3 py-2">
+                    <p class="text-xs text-gray-500">例: 営業マネージャー</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">説明</label>
+                    <textarea id="role-description" rows="3" class="w-full border rounded px-3 py-2"></textarea>
+                </div>
+
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="closeRoleModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
+                        キャンセル
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ロール権限管理モーダル -->
+    <div id="role-permissions-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="role-permissions-title">ロール権限管理</h3>
+            <input type="hidden" id="role-permissions-role-id">
+            
+            <div id="permissions-list" class="space-y-4">
+                <!-- 権限リストがここに表示されます -->
+            </div>
+
+            <div class="flex gap-2 justify-end mt-6">
+                <button type="button" onclick="closeRolePermissionsModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
+                    キャンセル
+                </button>
+                <button type="button" onclick="saveRolePermissions()" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
+                    保存
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/admin.js"></script>
+</body>
+</html>
