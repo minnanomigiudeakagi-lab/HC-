@@ -3,6 +3,18 @@ let currentUser = null;
 let currentCustomerId = null;
 let manufacturerChart = null;
 let reductionRateChart = null;
+let allOrganizations = []; // 全組織リスト
+
+// Axios インターセプター：すべてのリクエストにユーザー情報ヘッダーを追加
+axios.interceptors.request.use(config => {
+    if (currentUser) {
+        config.headers['X-User-Id'] = currentUser.id;
+        config.headers['X-User-Role'] = currentUser.role_name || '';
+    }
+    return config;
+}, error => {
+    return Promise.reject(error);
+});
 
 // メーカー一覧
 const MANUFACTURERS = [
@@ -116,13 +128,31 @@ function showDashboard() {
 function showCustomers() {
     hideAllSections();
     document.getElementById('customers-list').classList.remove('hidden');
+    loadOrganizations(); // 組織一覧を読み込み
     loadCustomers();
 }
 
 function showCustomerForm() {
     hideAllSections();
     document.getElementById('customer-form').classList.remove('hidden');
-    clearCustomerForm();
+    loadOrganizations().then(() => {
+        populateOrganizationSelect();
+        clearCustomerForm();
+    });
+}
+
+// 組織セレクトボックスにオプションを追加
+function populateOrganizationSelect() {
+    const select = document.getElementById('customer-organization');
+    if (!select) return;
+    
+    select.innerHTML = '<option value="">選択してください</option>';
+    allOrganizations.forEach(org => {
+        const option = document.createElement('option');
+        option.value = org.id;
+        option.textContent = org.name;
+        select.appendChild(option);
+    });
 }
 
 function showCustomerDetail(customerId) {
@@ -1126,6 +1156,20 @@ function renderManufacturerChart(data) {
 }
 
 // ============================================
+// 組織管理
+// ============================================
+
+async function loadOrganizations() {
+    try {
+        const response = await axios.get('/api/organizations');
+        allOrganizations = response.data.organizations || [];
+        console.log('Organizations loaded:', allOrganizations);
+    } catch (error) {
+        console.error('Error loading organizations:', error);
+    }
+}
+
+// ============================================
 // 顧客管理
 // ============================================
 
@@ -1141,7 +1185,8 @@ async function loadCustomers() {
             const row = document.createElement('tr');
             row.className = 'hover:bg-gray-50';
             row.innerHTML = `
-                <td class="px-6 py-4">${customer.customer_name}</td>
+                <td class="px-6 py-4">${customer.name || customer.customer_name}</td>
+                <td class="px-6 py-4">${customer.organization_name || '-'}</td>
                 <td class="px-6 py-4">${customer.facility_name || '-'}</td>
                 <td class="px-6 py-4">${customer.power_company || '-'}</td>
                 <td class="px-6 py-4">${new Date(customer.created_at).toLocaleDateString('ja-JP')}</td>
@@ -1281,6 +1326,9 @@ function clearCustomerForm() {
 async function saveCustomer() {
     const editId = document.getElementById('customer-edit-id').value;
     
+    const organizationSelect = document.getElementById('customer-organization');
+    const organizationId = organizationSelect && organizationSelect.value ? parseInt(organizationSelect.value) : null;
+    
     const data = {
         customer_name: document.getElementById('customer-name').value,
         facility_name: document.getElementById('facility-name').value,
@@ -1294,6 +1342,7 @@ async function saveCustomer() {
         basic_rate: parseFloat(document.getElementById('basic-rate').value) || null,
         power_rate: parseFloat(document.getElementById('power-rate').value) || null,
         notes: document.getElementById('notes').value,
+        organization_id: organizationId,
         created_by: currentUser.id
     };
     
@@ -1326,6 +1375,9 @@ async function editCustomer() {
     }
     
     try {
+        // 組織一覧を読み込み
+        await loadOrganizations();
+        
         // 顧客データを取得
         const response = await axios.get(`/api/customers/${currentCustomerId}`);
         const customer = response.data.customer;
@@ -1333,9 +1385,13 @@ async function editCustomer() {
         // フォームタイトルを変更
         document.getElementById('customer-form-title').innerHTML = '<i class="fas fa-edit mr-2"></i>顧客情報編集';
         
+        // 組織セレクトボックスにオプションを追加
+        populateOrganizationSelect();
+        
         // フォームに値を設定
         document.getElementById('customer-edit-id').value = customer.id;
         document.getElementById('customer-name').value = customer.name || '';
+        document.getElementById('customer-organization').value = customer.organization_id || '';
         document.getElementById('facility-name').value = customer.facility_name || '';
         document.getElementById('address').value = customer.address || '';
         document.getElementById('contact-person').value = customer.contact_person || '';
@@ -2625,6 +2681,7 @@ async function showAllAirConditioners() {
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">顧客名</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">組織</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">設置場所</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">メーカー</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">型番</th>
@@ -2640,6 +2697,7 @@ async function showAllAirConditioners() {
                                     <div class="text-sm font-medium text-gray-900">${ac.customer_name || '不明'}</div>
                                     <div class="text-sm text-gray-500">${ac.customer_facility_name || ''}</div>
                                 </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.organization_name || '-'}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.location || '-'}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.manufacturer || '-'}</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.model || '-'}</td>

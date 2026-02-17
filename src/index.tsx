@@ -1551,6 +1551,19 @@ app.post('/api/auth/login', async (c) => {
       return c.json({ error: 'パスワードが正しくありません' }, 401);
     }
     
+    // ロール名を取得
+    const role = await c.env.DB.prepare(
+      'SELECT name, display_name FROM roles WHERE id = ?'
+    ).bind(user.role_id).first();
+    
+    // 所属組織を取得
+    const organizations = await c.env.DB.prepare(`
+      SELECT o.id, o.name 
+      FROM organizations o
+      INNER JOIN user_organizations uo ON o.id = uo.organization_id
+      WHERE uo.user_id = ?
+    `).bind(user.id).all();
+    
     // 最終ログイン時刻を更新
     await c.env.DB.prepare(
       'UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?'
@@ -1564,10 +1577,14 @@ app.post('/api/auth/login', async (c) => {
         email: user.email,
         role: user.role,
         role_id: user.role_id,
-        company_name: user.company_name
+        role_name: role?.name || '',
+        role_display_name: role?.display_name || '',
+        company_name: user.company_name,
+        organizations: organizations.results || []
       }
     });
   } catch (error) {
+    console.error('Login error:', error);
     return c.json({ error: '認証エラー' }, 500);
   }
 });
@@ -1579,12 +1596,34 @@ app.post('/api/auth/login', async (c) => {
 // 顧客一覧取得
 app.get('/api/customers', async (c) => {
   try {
-    const { results } = await c.env.DB.prepare(
-      'SELECT * FROM customers ORDER BY created_at DESC'
-    ).all();
+    // リクエストヘッダーからユーザー情報を取得（フロントエンドから送信される想定）
+    const userId = c.req.header('X-User-Id');
+    const userRoleName = c.req.header('X-User-Role');
+    
+    let query = `
+      SELECT c.*, o.name as organization_name
+      FROM customers c
+      LEFT JOIN organizations o ON c.organization_id = o.id
+    `;
+    let params = [];
+    
+    // スタッフロールの場合は自分の組織の顧客のみ取得
+    if (userRoleName === 'staff' && userId) {
+      query += `
+        WHERE c.organization_id IN (
+          SELECT organization_id FROM user_organizations WHERE user_id = ?
+        )
+      `;
+      params.push(userId);
+    }
+    
+    query += ' ORDER BY c.created_at DESC';
+    
+    const { results } = await c.env.DB.prepare(query).bind(...params).all();
     
     return c.json({ customers: results });
   } catch (error) {
+    console.error('Error fetching customers:', error);
     return c.json({ error: 'データ取得エラー' }, 500);
   }
 });
@@ -1645,8 +1684,8 @@ app.post('/api/customers', async (c) => {
       INSERT INTO customers (
         name, facility_name, contact_person, phone, email, address,
         power_company, power_contract_type, contract_power, monthly_basic_charge,
-        power_unit_price, demand_charge, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        power_unit_price, demand_charge, notes, organization_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       data.name || data.customer_name,
       data.facility_name || null,
@@ -1660,7 +1699,8 @@ app.post('/api/customers', async (c) => {
       data.monthly_basic_charge || data.basic_rate || 0,
       data.power_unit_price || data.power_rate || 30,
       data.demand_charge || 0,
-      data.notes || null
+      data.notes || null,
+      data.organization_id || null
     ).run();
 
     return c.json({ success: true, id: result.meta.last_row_id });
@@ -1684,7 +1724,7 @@ app.put('/api/customers/:id', async (c) => {
         phone = ?, email = ?, address = ?,
         power_company = ?, power_contract_type = ?,
         contract_power = ?, monthly_basic_charge = ?, power_unit_price = ?,
-        demand_charge = ?, notes = ?,
+        demand_charge = ?, notes = ?, organization_id = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
@@ -1701,6 +1741,7 @@ app.put('/api/customers/:id', async (c) => {
       data.power_unit_price || data.power_rate || 30,
       data.demand_charge || 0,
       data.notes || null,
+      data.organization_id || null,
       id
     ).run();
 
@@ -1732,17 +1773,60 @@ app.delete('/api/customers/:id', async (c) => {
 // 全エアコン機器一覧取得（顧客情報付き）
 app.get('/api/air-conditioners/all', async (c) => {
   try {
-    const { results } = await c.env.DB.prepare(`
+    // リクエストヘッダーからユーザー情報を取得
+    const userId = c.req.header('X-User-Id');
+    const userRoleName = c.req.header('X-User-Role');
+    
+    let query = `
       SELECT 
         ac.*,
         c.name as customer_name,
-        c.facility_name as customer_facility_name
+        c.facility_name as customer_facility_name,
+        o.name as organization_name,
+        c.organization_id
       FROM air_conditioners ac
       LEFT JOIN customers c ON ac.customer_id = c.id
-      ORDER BY ac.created_at DESC
-    `).all();
+      LEFT JOIN organizations o ON c.organization_id = o.id
+    `;
+    let params = [];
     
-    return c.json({ airConditioners: results });
+    // スタッフロールの場合は自分の組織の顧客のエアコンのみ取得
+    if (userRoleName === 'staff' && userId) {
+      query += `
+        WHERE c.organization_id IN (
+          SELECT organization_id FROM user_organizations WHERE user_id = ?
+        )
+      `;
+      params.push(userId);
+    }
+    
+    query += ' ORDER BY ac.created_at DESC';
+    
+    const { results } = await c.env.DB.prepare(query).bind(...params).all();
+    
+    // スタッフロールの場合は顧客名・組織名をマスク
+    let maskedResults = results;
+    if (userRoleName === 'staff' && userId) {
+      // 自分の組織に属していない顧客のデータをマスク
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      maskedResults = results.map(ac => {
+        if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
+          return {
+            ...ac,
+            customer_name: '非公開',
+            customer_facility_name: '非公開',
+            organization_name: '非公開'
+          };
+        }
+        return ac;
+      });
+    }
+    
+    return c.json({ airConditioners: maskedResults });
   } catch (error) {
     console.error('全エアコン一覧取得エラー:', error);
     return c.json({ error: 'データ取得エラー', details: error.message }, 500);
@@ -1753,20 +1837,39 @@ app.get('/api/air-conditioners/all', async (c) => {
 app.get('/api/air-conditioners/:id/details', async (c) => {
   try {
     const id = c.req.param('id');
+    const userId = c.req.header('X-User-Id');
+    const userRoleName = c.req.header('X-User-Role');
     
     // エアコン機器情報を取得
     const ac = await c.env.DB.prepare(`
       SELECT 
         ac.*,
         c.name as customer_name,
-        c.facility_name as customer_facility_name
+        c.facility_name as customer_facility_name,
+        o.name as organization_name,
+        c.organization_id
       FROM air_conditioners ac
       LEFT JOIN customers c ON ac.customer_id = c.id
+      LEFT JOIN organizations o ON c.organization_id = o.id
       WHERE ac.id = ?
     `).bind(id).first();
     
     if (!ac) {
       return c.json({ error: 'エアコン機器が見つかりません' }, 404);
+    }
+    
+    // スタッフロールの場合、自分の組織に属していない顧客の情報をマスク
+    if (userRoleName === 'staff' && userId) {
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
+        ac.customer_name = '非公開';
+        ac.customer_facility_name = '非公開';
+        ac.organization_name = '非公開';
+      }
     }
     
     // 測定データを取得（交換前と交換後が1つのレコードに含まれる）
@@ -2842,6 +2945,7 @@ app.get('/', (c) => {
                         <thead class="bg-gray-100">
                             <tr>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">顧客名</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">組織</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">施設名</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">電力会社</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">登録日</th>
@@ -2869,6 +2973,12 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium mb-2">顧客名 *</label>
                             <input type="text" id="customer-name" class="w-full px-4 py-2 border rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">組織</label>
+                            <select id="customer-organization" class="w-full px-4 py-2 border rounded-lg">
+                                <option value="">選択してください</option>
+                            </select>
                         </div>
                         <div>
                             <label class="block text-sm font-medium mb-2">施設名</label>
@@ -3096,6 +3206,7 @@ app.get('/', (c) => {
                         <thead class="bg-gray-100">
                             <tr>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">顧客名</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">組織</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">設置場所</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">メーカー</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">室外機型番</th>
@@ -3126,6 +3237,10 @@ app.get('/', (c) => {
                         <div>
                             <label class="block text-sm font-medium text-gray-600">顧客名</label>
                             <p id="ac-customer-name" class="text-lg font-semibold">-</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600">組織</label>
+                            <p id="ac-organization-name" class="text-lg">-</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600">設置場所</label>
@@ -6776,6 +6891,22 @@ app.get('/admin', (c) => {
     <script src="/static/admin.js"></script>
 </body>
 </html>`);
+});
+
+// ============================================
+// 組織一覧API（一般ユーザー用）
+// ============================================
+app.get('/api/organizations', async (c) => {
+  try {
+    const { results } = await c.env.DB.prepare(
+      'SELECT id, name FROM organizations ORDER BY name ASC'
+    ).all();
+    
+    return c.json({ organizations: results || [] });
+  } catch (error) {
+    console.error('Error fetching organizations:', error);
+    return c.json({ error: '組織の取得に失敗しました' }, 500);
+  }
 });
 
 export default app;
