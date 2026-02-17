@@ -207,7 +207,12 @@
 
                 <div>
                     <label class="block text-sm font-semibold mb-1">パスワード <span class="text-red-500" id="password-required">*</span></label>
-                    <input type="password" id="user-password" class="w-full border rounded px-3 py-2">
+                    <div class="flex gap-2">
+                        <input type="text" id="user-password" class="flex-1 border rounded px-3 py-2">
+                        <button type="button" onclick="generatePassword()" class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 whitespace-nowrap">
+                            <i class="fas fa-key mr-1"></i>自動生成
+                        </button>
+                    </div>
                     <p class="text-xs text-gray-500 mt-1" id="password-hint">編集時は空欄で変更なし</p>
                 </div>
 

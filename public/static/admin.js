@@ -770,3 +770,38 @@ async function loadPermissions() {
         console.error('Error loading permissions:', error);
     }
 }
+
+// パスワード自動生成
+function generatePassword() {
+    const length = 12;
+    const charset = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+    let password = '';
+    
+    // 各種文字を最低1つ含める
+    password += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(Math.floor(Math.random() * 26));
+    password += 'abcdefghijklmnopqrstuvwxyz'.charAt(Math.floor(Math.random() * 26));
+    password += '0123456789'.charAt(Math.floor(Math.random() * 10));
+    password += '!@#$%^&*'.charAt(Math.floor(Math.random() * 8));
+    
+    // 残りをランダムに生成
+    for (let i = password.length; i < length; i++) {
+        password += charset.charAt(Math.floor(Math.random() * charset.length));
+    }
+    
+    // シャッフル
+    password = password.split('').sort(() => Math.random() - 0.5).join('');
+    
+    // 入力欄に設定
+    document.getElementById('user-password').value = password;
+    
+    // コピー機能（オプション）
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(password).then(() => {
+            alert(`パスワードを生成しました: ${password}\n（クリップボードにコピーしました）`);
+        }).catch(() => {
+            alert(`パスワードを生成しました: ${password}`);
+        });
+    } else {
+        alert(`パスワードを生成しました: ${password}`);
+    }
+}
