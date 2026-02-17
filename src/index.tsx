@@ -1538,11 +1538,11 @@ app.post('/api/auth/login', async (c) => {
     const { username, password } = await c.req.json();
     
     const user = await c.env.DB.prepare(
-      'SELECT * FROM users WHERE username = ?'
-    ).bind(username).first();
+      'SELECT * FROM users WHERE username = ? AND status = ?'
+    ).bind(username, 'active').first();
 
     if (!user) {
-      return c.json({ error: 'ユーザーが見つかりません' }, 401);
+      return c.json({ error: 'ユーザーが見つかりません、または無効化されています' }, 401);
     }
 
     // 実際の本番環境では bcrypt で比較
@@ -1550,6 +1550,11 @@ app.post('/api/auth/login', async (c) => {
     if (user.password_hash !== password) {
       return c.json({ error: 'パスワードが正しくありません' }, 401);
     }
+    
+    // 最終ログイン時刻を更新
+    await c.env.DB.prepare(
+      'UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?'
+    ).bind(user.id).run();
 
     return c.json({ 
       success: true, 
@@ -1558,6 +1563,7 @@ app.post('/api/auth/login', async (c) => {
         username: user.username,
         email: user.email,
         role: user.role,
+        role_id: user.role_id,
         company_name: user.company_name
       }
     });
@@ -5937,6 +5943,42 @@ function renderCustomerProposal(data: any): string {
 // 管理画面API
 // ============================================
 
+// 管理者認証API（スーパー管理者のみ）
+app.post('/api/admin/auth/login', async (c) => {
+  try {
+    const { username, password } = await c.req.json();
+    
+    // スーパー管理者ロールのユーザーのみ認証
+    const user = await c.env.DB.prepare(`
+      SELECT u.*, r.name as role_name
+      FROM users u
+      LEFT JOIN roles r ON u.role_id = r.id
+      WHERE u.username = ? AND u.status = ? AND r.name = ?
+    `).bind(username, 'active', 'super_admin').first();
+
+    if (!user) {
+      return c.json({ error: 'スーパー管理者権限がありません' }, 403);
+    }
+
+    if (user.password_hash !== password) {
+      return c.json({ error: 'パスワードが正しくありません' }, 401);
+    }
+
+    return c.json({ 
+      success: true,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role_name: user.role_name
+      }
+    });
+  } catch (error) {
+    console.error('Error in admin auth:', error);
+    return c.json({ error: '認証エラー' }, 500);
+  }
+});
+
 // 管理者認証ミドルウェア
 const requireAdmin = async (c: any, next: any) => {
   // 簡易的な認証チェック（本番環境では JWT トークンなどを使用）
@@ -6204,7 +6246,9 @@ app.get('/api/admin/permissions', async (c) => {
 app.get('/api/admin/users', async (c) => {
   try {
     const users = await c.env.DB.prepare(`
-      SELECT u.*, r.display_name as role_name,
+      SELECT u.id, u.username, u.email, u.role_id, u.company_name, u.status, 
+        u.password_plain, u.created_at, u.last_login_at,
+        r.display_name as role_name,
         GROUP_CONCAT(o.name, ', ') as organization_names
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
@@ -6226,11 +6270,11 @@ app.post('/api/admin/users', async (c) => {
   try {
     const { username, password, email, role_id, company_name, organization_ids } = await c.req.json();
     
-    // ユーザー作成
+    // ユーザー作成（password_hashとpassword_plainの両方を保存）
     const result = await c.env.DB.prepare(`
-      INSERT INTO users (username, password_hash, email, role_id, company_name, status)
-      VALUES (?, ?, ?, ?, ?, 'active')
-    `).bind(username, password, email || null, role_id, company_name || null).run();
+      INSERT INTO users (username, password_hash, password_plain, email, role_id, company_name, status)
+      VALUES (?, ?, ?, ?, ?, ?, 'active')
+    `).bind(username, password, password, email || null, role_id, company_name || null).run();
     
     const userId = result.meta.last_row_id;
     
@@ -6261,10 +6305,10 @@ app.put('/api/admin/users/:id', async (c) => {
     if (password && password.trim() !== '') {
       await c.env.DB.prepare(`
         UPDATE users 
-        SET username = ?, password_hash = ?, email = ?, role_id = ?, 
+        SET username = ?, password_hash = ?, password_plain = ?, email = ?, role_id = ?, 
             company_name = ?, status = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
-      `).bind(username, password, email || null, role_id, company_name || null, status, id).run();
+      `).bind(username, password, password, email || null, role_id, company_name || null, status, id).run();
     } else {
       await c.env.DB.prepare(`
         UPDATE users 

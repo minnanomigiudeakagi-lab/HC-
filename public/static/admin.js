@@ -4,9 +4,35 @@ let allUsers = [];
 let allOrganizations = [];
 let allRoles = [];
 let allPermissions = [];
+let adminUser = null;
 
 // 初期化
 document.addEventListener('DOMContentLoaded', () => {
+    // ログイン状態チェック
+    const storedAdmin = sessionStorage.getItem('adminUser');
+    if (storedAdmin) {
+        adminUser = JSON.parse(storedAdmin);
+        showAdminScreen();
+    } else {
+        showLoginScreen();
+    }
+    
+    // ログインフォーム
+    document.getElementById('admin-login-form').addEventListener('submit', handleLogin);
+});
+
+// ログイン画面表示
+function showLoginScreen() {
+    document.getElementById('login-screen').classList.remove('hidden');
+    document.getElementById('admin-screen').classList.add('hidden');
+}
+
+// 管理画面表示
+function showAdminScreen() {
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('admin-screen').classList.remove('hidden');
+    document.getElementById('admin-username-display').textContent = `ログイン中: ${adminUser.username}`;
+    
     // デフォルトタブを表示
     showTab('users');
     
@@ -15,7 +41,32 @@ document.addEventListener('DOMContentLoaded', () => {
     loadOrganizations();
     loadRoles();
     loadPermissions();
-});
+}
+
+// ログイン処理
+async function handleLogin(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('admin-username').value;
+    const password = document.getElementById('admin-password').value;
+    const errorDiv = document.getElementById('login-error');
+    
+    errorDiv.classList.add('hidden');
+    
+    try {
+        const response = await axios.post('/api/admin/auth/login', { username, password });
+        
+        if (response.data.success) {
+            adminUser = response.data.user;
+            sessionStorage.setItem('adminUser', JSON.stringify(adminUser));
+            showAdminScreen();
+        }
+    } catch (error) {
+        console.error('Login error:', error);
+        errorDiv.textContent = error.response?.data?.error || 'ログインに失敗しました';
+        errorDiv.classList.remove('hidden');
+    }
+}
 
 // タブ切り替え
 function showTab(tab) {
@@ -43,7 +94,9 @@ function showTab(tab) {
 // ログアウト
 function logout() {
     if (confirm('ログアウトしますか？')) {
-        window.location.href = '/';
+        sessionStorage.removeItem('adminUser');
+        adminUser = null;
+        showLoginScreen();
     }
 }
 
@@ -67,7 +120,7 @@ function renderUsersTable() {
     tbody.innerHTML = '';
     
     if (allUsers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-gray-500">ユーザーが登録されていません</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-gray-500">ユーザーが登録されていません</td></tr>';
         return;
     }
     
@@ -77,6 +130,9 @@ function renderUsersTable() {
         tr.innerHTML = `
             <td class="px-4 py-3 text-sm">${user.id}</td>
             <td class="px-4 py-3 text-sm font-semibold">${user.username}</td>
+            <td class="px-4 py-3 text-sm">
+                <span class="font-mono text-xs bg-gray-100 px-2 py-1 rounded">${user.password_plain || '********'}</span>
+            </td>
             <td class="px-4 py-3 text-sm">${user.email || '-'}</td>
             <td class="px-4 py-3 text-sm">
                 <span class="inline-block px-2 py-1 bg-indigo-100 text-indigo-800 rounded text-xs">
