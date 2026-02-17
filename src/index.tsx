@@ -2936,6 +2936,14 @@ app.get('/', (c) => {
                     </div>
                     <div class="flex gap-3 flex-wrap">
                         <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">組織:</label>
+                            <select id="customer-organization-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterCustomers()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-2">
                             <label class="text-sm font-medium text-gray-700">電力会社:</label>
                             <select id="customer-power-company-filter" 
                                     class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
@@ -3989,6 +3997,14 @@ app.get('/', (c) => {
                         <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
                     </div>
                     <div class="flex gap-3 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <label class="text-sm font-medium text-gray-700">組織:</label>
+                            <select id="ac-organization-filter" 
+                                    class="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500" 
+                                    onchange="filterAirConditioners()">
+                                <option value="">すべて</option>
+                            </select>
+                        </div>
                         <div class="flex items-center gap-2">
                             <label class="text-sm font-medium text-gray-700">メーカー:</label>
                             <select id="ac-manufacturer-filter" 

@@ -3085,6 +3085,21 @@ async function loadCustomersWithSearch() {
 }
 
 function populateCustomerFilters() {
+    // 組織のユニークな値を取得
+    const organizations = [...new Set(allCustomers.map(c => ({
+        id: c.organization_id,
+        name: c.organization_name
+    })).filter(org => org.id).map(org => JSON.stringify(org)))].map(str => JSON.parse(str));
+    organizations.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const organizationSelect = document.getElementById('customer-organization-filter');
+    organizationSelect.innerHTML = '<option value="">すべて</option>';
+    organizations.forEach(org => {
+        const option = document.createElement('option');
+        option.value = org.id;
+        option.textContent = org.name || '-';
+        organizationSelect.appendChild(option);
+    });
+    
     // 電力会社のユニークな値を取得
     const powerCompanies = [...new Set(allCustomers.map(c => c.power_company).filter(Boolean))].sort();
     const powerCompanySelect = document.getElementById('customer-power-company-filter');
@@ -3115,7 +3130,7 @@ function renderCustomers(customers) {
     if (customers.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                <td colspan="6" class="px-6 py-8 text-center text-gray-500">
                     <i class="fas fa-search text-3xl mb-2"></i>
                     <p>該当する顧客が見つかりません</p>
                 </td>
@@ -3129,6 +3144,7 @@ function renderCustomers(customers) {
         row.className = 'hover:bg-gray-50';
         row.innerHTML = `
             <td class="px-6 py-4">${customer.name || customer.customer_name}</td>
+            <td class="px-6 py-4">${customer.organization_name || '-'}</td>
             <td class="px-6 py-4">${customer.facility_name || '-'}</td>
             <td class="px-6 py-4">${customer.power_company || '-'}</td>
             <td class="px-6 py-4">${new Date(customer.created_at).toLocaleDateString('ja-JP')}</td>
@@ -3147,6 +3163,7 @@ function renderCustomers(customers) {
 
 function filterCustomers() {
     const searchTerm = document.getElementById('customer-search').value.toLowerCase();
+    const organizationFilter = document.getElementById('customer-organization-filter').value;
     const powerCompanyFilter = document.getElementById('customer-power-company-filter').value;
     const contractTypeFilter = document.getElementById('customer-contract-type-filter').value;
     
@@ -3160,13 +3177,16 @@ function filterCustomers() {
                              facility.includes(searchTerm) || 
                              powerCompany.includes(searchTerm);
         
+        // 組織フィルター
+        const matchesOrganization = organizationFilter === '' || (customer.organization_id && customer.organization_id.toString() === organizationFilter);
+        
         // 電力会社フィルター
         const matchesPowerCompany = powerCompanyFilter === '' || customer.power_company === powerCompanyFilter;
         
         // 契約種別フィルター
         const matchesContractType = contractTypeFilter === '' || customer.power_contract_type === contractTypeFilter;
         
-        return matchesSearch && matchesPowerCompany && matchesContractType;
+        return matchesSearch && matchesOrganization && matchesPowerCompany && matchesContractType;
     });
     
     renderCustomers(filtered);
@@ -3174,6 +3194,7 @@ function filterCustomers() {
 
 function clearCustomerFilters() {
     document.getElementById('customer-search').value = '';
+    document.getElementById('customer-organization-filter').value = '';
     document.getElementById('customer-power-company-filter').value = '';
     document.getElementById('customer-contract-type-filter').value = '';
     renderCustomers(allCustomers);
@@ -3201,6 +3222,21 @@ async function showAllAirConditionersWithSearch() {
 }
 
 function populateAirConditionerFilters() {
+    // 組織のユニークな値を取得
+    const organizations = [...new Set(allAirConditioners.map(ac => ({
+        id: ac.organization_id,
+        name: ac.organization_name
+    })).filter(org => org.id).map(org => JSON.stringify(org)))].map(str => JSON.parse(str));
+    organizations.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const organizationSelect = document.getElementById('ac-organization-filter');
+    organizationSelect.innerHTML = '<option value="">すべて</option>';
+    organizations.forEach(org => {
+        const option = document.createElement('option');
+        option.value = org.id;
+        option.textContent = org.name || '-';
+        organizationSelect.appendChild(option);
+    });
+    
     // メーカーのユニークな値を取得
     const manufacturers = [...new Set(allAirConditioners.map(ac => ac.manufacturer).filter(Boolean))].sort();
     const manufacturerSelect = document.getElementById('ac-manufacturer-filter');
@@ -3254,6 +3290,7 @@ function renderAirConditioners(airConditioners) {
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">顧客名</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">組織</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">設置場所</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">メーカー</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">型番</th>
@@ -3269,6 +3306,7 @@ function renderAirConditioners(airConditioners) {
                                 <div class="text-sm font-medium text-gray-900">${ac.customer_name || '不明'}</div>
                                 <div class="text-sm text-gray-500">${ac.customer_facility_name || ''}</div>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.organization_name || '-'}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.location || '-'}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.manufacturer || '-'}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${ac.model || '-'}</td>
@@ -3289,6 +3327,7 @@ function renderAirConditioners(airConditioners) {
 
 function filterAirConditioners() {
     const searchTerm = document.getElementById('ac-search').value.toLowerCase();
+    const organizationFilter = document.getElementById('ac-organization-filter').value;
     const manufacturerFilter = document.getElementById('ac-manufacturer-filter').value;
     const refrigerantFilter = document.getElementById('ac-refrigerant-filter').value;
     const locationFilter = document.getElementById('ac-location-filter').value;
@@ -3307,6 +3346,9 @@ function filterAirConditioners() {
                              acLocation.includes(searchTerm) ||
                              customerName.includes(searchTerm);
         
+        // 組織フィルター
+        const matchesOrganization = organizationFilter === '' || (ac.organization_id && ac.organization_id.toString() === organizationFilter);
+        
         // メーカーフィルター
         const matchesManufacturer = manufacturerFilter === '' || ac.manufacturer === manufacturerFilter;
         
@@ -3316,7 +3358,7 @@ function filterAirConditioners() {
         // 設置場所フィルター
         const matchesLocation = locationFilter === '' || ac.location === locationFilter;
         
-        return matchesSearch && matchesManufacturer && matchesRefrigerant && matchesLocation;
+        return matchesSearch && matchesOrganization && matchesManufacturer && matchesRefrigerant && matchesLocation;
     });
     
     renderAirConditioners(filtered);
@@ -3324,6 +3366,7 @@ function filterAirConditioners() {
 
 function clearAirConditionerFilters() {
     document.getElementById('ac-search').value = '';
+    document.getElementById('ac-organization-filter').value = '';
     document.getElementById('ac-manufacturer-filter').value = '';
     document.getElementById('ac-refrigerant-filter').value = '';
     document.getElementById('ac-location-filter').value = '';
