@@ -1614,6 +1614,7 @@ app.get('/', (c) => {
                         <a href="#" onclick="showCustomers()" class="hover:text-blue-200"><i class="fas fa-users mr-2"></i>顧客管理</a>
                         <a href="#" onclick="showAllAirConditioners()" class="hover:text-blue-200"><i class="fas fa-wind mr-2"></i>エアコン機器一覧</a>
                         <a href="#" onclick="showStatistics()" class="hover:text-blue-200"><i class="fas fa-chart-bar mr-2"></i>統計分析</a>
+                        <a href="/manual.html" target="_blank" class="hover:text-blue-200"><i class="fas fa-book mr-2"></i>操作マニュアル</a>
                         <a href="#" onclick="logout()" class="hover:text-blue-200"><i class="fas fa-sign-out-alt mr-2"></i>ログアウト</a>
                     </div>
                 </div>

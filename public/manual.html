@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>エアコンレトロフィットCRMシステム - 操作マニュアル</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .page-break { page-break-before: always; }
+        }
+        .step-number {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #2563eb;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+        .info-box {
+            border-left: 4px solid #3b82f6;
+            background: #eff6ff;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .warning-box {
+            border-left: 4px solid #f59e0b;
+            background: #fffbeb;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        .tip-box {
+            border-left: 4px solid #10b981;
+            background: #f0fdf4;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- ヘッダー -->
+    <header class="bg-blue-600 text-white py-6 shadow-lg no-print">
+        <div class="container mx-auto px-4">
+            <h1 class="text-3xl font-bold flex items-center">
+                <i class="fas fa-book mr-3"></i>
+                エアコンレトロフィットCRMシステム 操作マニュアル
+            </h1>
+            <p class="mt-2 text-blue-100">初めての方でも安心してご利用いただけます</p>
+        </div>
+    </header>
+
+    <!-- 目次 -->
+    <nav class="bg-white shadow-md sticky top-0 z-10 no-print">
+        <div class="container mx-auto px-4 py-4">
+            <h2 class="text-lg font-bold mb-3 text-gray-800"><i class="fas fa-list mr-2"></i>目次</h2>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <a href="#login" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-sign-in-alt mr-1"></i>1. ログイン</a>
+                <a href="#dashboard" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-home mr-1"></i>2. ダッシュボード</a>
+                <a href="#customers" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-users mr-1"></i>3. 顧客管理</a>
+                <a href="#airconditioners" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-wind mr-1"></i>4. エアコン管理</a>
+                <a href="#measurement-before" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-clipboard-check mr-1"></i>5. 交換前測定</a>
+                <a href="#measurement-after" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-clipboard-check mr-1"></i>6. 交換後測定</a>
+                <a href="#measurement-edit" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-edit mr-1"></i>7. 測定データ編集</a>
+                <a href="#comparison" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-exchange-alt mr-1"></i>8. 測定データ比較</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- メインコンテンツ -->
+    <main class="container mx-auto px-4 py-8 max-w-5xl">
+
+        <!-- 1. ログイン -->
+        <section id="login" class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-sign-in-alt mr-3 text-blue-600"></i>
+                1. ログイン
+            </h2>
+
+            <div class="space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-lg mb-2">システムにアクセス</h3>
+                        <p class="text-gray-700">ブラウザで以下のURLにアクセスします。</p>
+                        <div class="bg-gray-100 p-3 rounded mt-2 font-mono text-sm">
+                            https://your-domain.pages.dev
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-lg mb-2">認証情報を入力</h3>
+                        <p class="text-gray-700 mb-2">ログインフォームに以下を入力します：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700">
+                            <li><strong>ユーザー名</strong>: admin</li>
+                            <li><strong>パスワード</strong>: admin123</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-lg mb-2">ログインボタンをクリック</h3>
+                        <p class="text-gray-700">青色の「ログイン」ボタンをクリックしてシステムに入ります。</p>
+                    </div>
+                </div>
+
+                <div class="warning-box">
+                    <p class="font-semibold text-amber-800 mb-1"><i class="fas fa-exclamation-triangle mr-2"></i>注意事項</p>
+                    <p class="text-amber-700 text-sm">初回ログイン後は、セキュリティのためパスワードを変更することをおすすめします。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. ダッシュボード -->
+        <section id="dashboard" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-home mr-3 text-blue-600"></i>
+                2. ダッシュボード
+            </h2>
+
+            <p class="text-gray-700 mb-4">ログイン後、最初に表示される画面です。システム全体の概要を確認できます。</p>
+
+            <div class="grid md:grid-cols-2 gap-4 mb-4">
+                <div class="border rounded-lg p-4">
+                    <h3 class="font-semibold text-lg mb-2 text-blue-600"><i class="fas fa-chart-bar mr-2"></i>統計情報</h3>
+                    <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm">
+                        <li>総顧客数</li>
+                        <li>総エアコン台数</li>
+                        <li>今月の測定数</li>
+                        <li>平均アンペア削減率</li>
+                    </ul>
+                </div>
+
+                <div class="border rounded-lg p-4">
+                    <h3 class="font-semibold text-lg mb-2 text-green-600"><i class="fas fa-tasks mr-2"></i>最近の活動</h3>
+                    <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm">
+                        <li>最近登録された顧客</li>
+                        <li>最近の測定記録</li>
+                        <li>進行中の案件</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="tip-box">
+                <p class="font-semibold text-green-800 mb-1"><i class="fas fa-lightbulb mr-2"></i>便利な使い方</p>
+                <p class="text-green-700 text-sm">ダッシュボードから各機能への素早いアクセスが可能です。上部のナビゲーションメニューを活用しましょう。</p>
+            </div>
+        </section>
+
+        <!-- 3. 顧客管理 -->
+        <section id="customers" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-users mr-3 text-blue-600"></i>
+                3. 顧客管理
+            </h2>
+
+            <h3 class="text-xl font-semibold mb-3 text-gray-700">3.1 新規顧客の登録</h3>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">顧客管理画面を開く</h4>
+                        <p class="text-gray-700 text-sm">上部メニューから「顧客管理」をクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">新規登録ボタンをクリック</h4>
+                        <p class="text-gray-700 text-sm">画面上部の緑色「<i class="fas fa-plus"></i> 新規顧客登録」ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">顧客情報を入力</h4>
+                        <p class="text-gray-700 text-sm mb-2">以下の情報を入力します：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>顧客名</strong>（必須）: 会社名または個人名</li>
+                            <li><strong>施設名</strong>: ビル名や店舗名</li>
+                            <li><strong>担当者名</strong>: 窓口となる方の名前</li>
+                            <li><strong>電話番号</strong>: 連絡先</li>
+                            <li><strong>メールアドレス</strong>: 連絡用メール</li>
+                            <li><strong>住所</strong>: 施設の所在地</li>
+                            <li><strong>電力会社</strong>: 契約中の電力会社</li>
+                            <li><strong>契約種別</strong>: 従量電灯、低圧電力など</li>
+                            <li><strong>契約電力</strong>: kW単位</li>
+                            <li><strong>基本料金</strong>: 月額円</li>
+                            <li><strong>電力単価</strong>: 円/kWh</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">青色の「保存」ボタンをクリックして登録完了です。</p>
+                    </div>
+                </div>
+            </div>
+
+            <h3 class="text-xl font-semibold mb-3 text-gray-700">3.2 顧客情報の編集</h3>
+
+            <div class="space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">顧客一覧から選択</h4>
+                        <p class="text-gray-700 text-sm">編集したい顧客の行にある「<i class="fas fa-edit"></i> 編集」ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">情報を修正</h4>
+                        <p class="text-gray-700 text-sm">フォームに現在の情報が表示されるので、必要な箇所を修正します。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">「保存」ボタンで変更を確定します。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. エアコン管理 -->
+        <section id="airconditioners" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-wind mr-3 text-blue-600"></i>
+                4. エアコン機器管理
+            </h2>
+
+            <h3 class="text-xl font-semibold mb-3 text-gray-700">4.1 エアコン機器の登録</h3>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">顧客詳細画面を開く</h4>
+                        <p class="text-gray-700 text-sm">顧客一覧から顧客名をクリックして詳細画面を開きます。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">エアコン登録ボタンをクリック</h4>
+                        <p class="text-gray-700 text-sm">「エアコン機器」セクションの「<i class="fas fa-plus"></i> エアコン登録」ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">機器情報を入力</h4>
+                        <p class="text-gray-700 text-sm mb-2">以下の情報を入力します：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>設置場所</strong>: 建物や階</li>
+                            <li><strong>空調場所</strong>: 具体的な部屋名</li>
+                            <li><strong>メーカー</strong>（必須）: ダイキン、三菱など</li>
+                            <li><strong>型番</strong>（必須）: 室外機の型番</li>
+                            <li><strong>冷房能力</strong>: kW単位</li>
+                            <li><strong>暖房能力</strong>: kW単位</li>
+                            <li><strong>台数</strong>: 同一機種の台数</li>
+                            <li><strong>圧縮機稼働率</strong>: %</li>
+                            <li><strong>冷媒種類</strong>: R410A、R32など</li>
+                            <li><strong>運転時間</strong>: 冷房・暖房の時間/日、日数/月、月数/年</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">「保存」ボタンで登録完了です。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-box">
+                <p class="font-semibold text-blue-800 mb-1"><i class="fas fa-info-circle mr-2"></i>ポイント</p>
+                <p class="text-blue-700 text-sm">一つの顧客に対して複数のエアコン機器を登録できます。店舗や施設全体のエアコンを一元管理しましょう。</p>
+            </div>
+        </section>
+
+        <!-- 5. 交換前測定 -->
+        <section id="measurement-before" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-clipboard-check mr-3 text-green-600"></i>
+                5. 交換前測定
+            </h2>
+
+            <p class="text-gray-700 mb-4">エアコン交換前の性能データを記録します。このデータが交換後との比較基準になります。</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">測定開始</h4>
+                        <p class="text-gray-700 text-sm">顧客詳細画面のエアコン一覧から、対象機器の「<i class="fas fa-clipboard-check"></i> 交換前測定」ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">基本情報を入力</h4>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>測定日</strong>: 測定を実施した日付</li>
+                            <li><strong>測定者</strong>: 測定を行った担当者名</li>
+                            <li><strong>メーカー</strong>: エアコンのメーカー（自動入力）</li>
+                            <li><strong>室外機型番</strong>: 型番（自動入力）</li>
+                            <li><strong>フロンガス種類</strong>: R410Aなど</li>
+                            <li><strong>フロンガス回収量</strong>: kg単位</li>
+                            <li><strong>自然冷媒種類</strong>: R290など（該当する場合）</li>
+                            <li><strong>自然冷媒封入量</strong>: kg単位</li>
+                            <li><strong>封入率</strong>: %</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">室内機データを入力</h4>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>吸込温度</strong>: ℃</li>
+                            <li><strong>吐出温度</strong>: ℃</li>
+                            <li><strong>外気温</strong>: ℃</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">室外機データを入力（重要）</h4>
+                        <p class="text-gray-700 text-sm mb-2"><strong>10回分の測定データ</strong>を入力します：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>周波数（Hz）</strong>: 室外機1〜10の各測定値</li>
+                            <li><strong>アンペア（A）</strong>: 室外機1〜10の各測定値</li>
+                            <li>平均値は自動計算されます</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">5</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">冷媒・配管データを入力</h4>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>吐出冷媒温度</strong>: ℃</li>
+                            <li><strong>吸込冷媒温度</strong>: ℃</li>
+                            <li><strong>液管温度</strong>: ℃</li>
+                            <li><strong>ガス管温度</strong>: ℃</li>
+                            <li><strong>運転圧力（高）</strong>: Mpa</li>
+                            <li><strong>運転圧力（低）</strong>: Mpa</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">6</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">システム情報を入力</h4>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>切替システム</strong>: システムの種類</li>
+                            <li><strong>機器タイプ</strong>: 機器の分類</li>
+                            <li><strong>備考</strong>: その他特記事項</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">7</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">「保存」ボタンをクリックして測定データを保存します。</p>
+                        <p class="text-gray-700 text-sm mt-2">保存後、エアコン一覧の「測定ステータス」列に <span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">✓ 交換前</span> が表示されます。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="warning-box">
+                <p class="font-semibold text-amber-800 mb-1"><i class="fas fa-exclamation-triangle mr-2"></i>重要</p>
+                <p class="text-amber-700 text-sm">室外機データ（10回分の周波数・アンペア）は削減効果を計算する重要なデータです。正確に測定して入力してください。</p>
+            </div>
+        </section>
+
+        <!-- 6. 交換後測定 -->
+        <section id="measurement-after" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-clipboard-check mr-3 text-purple-600"></i>
+                6. 交換後測定
+            </h2>
+
+            <p class="text-gray-700 mb-4">エアコン交換後の性能データを記録します。交換前データと比較して削減効果を確認できます。</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">測定開始</h4>
+                        <p class="text-gray-700 text-sm">顧客詳細画面のエアコン一覧から、対象機器の「<i class="fas fa-clipboard-check"></i> 交換後測定」ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">測定データを入力</h4>
+                        <p class="text-gray-700 text-sm">交換前測定と同様の項目を入力します：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4 mt-2">
+                            <li>基本情報（測定日、測定者など）</li>
+                            <li>室内機データ（吸込・吐出温度など）</li>
+                            <li><strong>室外機データ（10回分）</strong></li>
+                            <li>冷媒・配管データ</li>
+                            <li>システム情報</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">「保存」ボタンをクリックして測定データを保存します。</p>
+                        <p class="text-gray-700 text-sm mt-2">保存後、エアコン一覧の「測定ステータス」列に <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs">✓ 交換後</span> が表示されます。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">比較ボタンの表示</h4>
+                        <p class="text-gray-700 text-sm">交換前と交換後の両方のデータが揃うと、<button class="bg-blue-600 text-white px-2 py-1 rounded text-xs"><i class="fas fa-exchange-alt"></i> 比較</button> ボタンが表示されます。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tip-box">
+                <p class="font-semibold text-green-800 mb-1"><i class="fas fa-lightbulb mr-2"></i>測定のタイミング</p>
+                <p class="text-green-700 text-sm">交換後測定は、エアコンが安定稼働してから実施することをおすすめします。通常、交換後1週間程度が目安です。</p>
+            </div>
+        </section>
+
+        <!-- 7. 測定データ編集 -->
+        <section id="measurement-edit" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-edit mr-3 text-yellow-600"></i>
+                7. 測定データの編集
+            </h2>
+
+            <p class="text-gray-700 mb-4">保存済みの測定データを後から修正することができます。</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">編集ボタンをクリック</h4>
+                        <p class="text-gray-700 text-sm">エアコン一覧の測定ステータス列で、<span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">✓ 交換前</span> または <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded text-xs">✓ 交換後</span> の横にある黄色の <button class="bg-yellow-500 text-white px-2 py-1 rounded text-xs"><i class="fas fa-edit"></i></button> ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">データの確認と編集</h4>
+                        <p class="text-gray-700 text-sm">測定フォームが開き、<strong>既存のデータが全て表示</strong>されます。修正したい箇所を変更してください。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">保存</h4>
+                        <p class="text-gray-700 text-sm">「保存」ボタンをクリックすると、既存データが更新されます。</p>
+                        <p class="text-gray-700 text-sm mt-2">✅ 「交換前測定データを更新しました」または「交換後測定データを更新しました」というメッセージが表示されます。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">最新データの確認</h4>
+                        <p class="text-gray-700 text-sm">顧客詳細画面に戻り、「比較」ボタンをクリックすると、<strong>更新された最新データ</strong>が比較画面に表示されます。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-box">
+                <p class="font-semibold text-blue-800 mb-1"><i class="fas fa-info-circle mr-2"></i>データの整合性</p>
+                <p class="text-blue-700 text-sm">測定データを編集すると、アンペア削減率などの計算結果も自動的に更新されます。</p>
+            </div>
+        </section>
+
+        <!-- 8. 測定データ比較 -->
+        <section id="comparison" class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-exchange-alt mr-3 text-blue-600"></i>
+                8. 測定データ比較
+            </h2>
+
+            <p class="text-gray-700 mb-4">交換前と交換後のデータを並べて比較し、削減効果を確認できます。</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <div class="step-number">1</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">比較画面を開く</h4>
+                        <p class="text-gray-700 text-sm">エアコン一覧で、交換前後のデータが揃っている機器の <button class="bg-blue-600 text-white px-2 py-1 rounded text-xs"><i class="fas fa-exchange-alt"></i> 比較</button> ボタンをクリックします。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">2</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">比較表の確認</h4>
+                        <p class="text-gray-700 text-sm mb-2">以下のデータが横並びで比較表示されます：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4">
+                            <li><strong>基本情報</strong>: 測定日、測定者、メーカー、型番</li>
+                            <li><strong>フロンガス情報</strong>: 種類、回収量、自然冷媒、封入率</li>
+                            <li><strong>室内機データ</strong>: 吸込温度、吐出温度、外気温</li>
+                            <li><strong>室外機データ</strong>: 周波数・アンペア（1〜10回分）を <span class="font-semibold">横並びで表示</span></li>
+                            <li><strong>室外機平均値</strong>: 周波数・アンペアの平均を <span class="font-semibold">横並びで表示</span></li>
+                            <li><strong>冷媒・配管データ</strong>: 各種温度・圧力</li>
+                            <li><strong>システム情報</strong>: 切替システム、機器タイプ、備考</li>
+                            <li><strong class="text-green-600">アンペア削減率</strong>: 削減効果（%）</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">3</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">差分の確認</h4>
+                        <p class="text-gray-700 text-sm">各項目の右側に「差分」列があり、交換前後の変化量が表示されます：</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4 mt-2">
+                            <li><span class="text-green-600 font-semibold">緑色</span>: 改善（アンペアや消費電力の減少）</li>
+                            <li><span class="text-red-600 font-semibold">赤色</span>: 増加（悪化）</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">4</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">アンペア削減率の調整</h4>
+                        <p class="text-gray-700 text-sm">比較表の最下部に「アンペア削減率」の入力フィールドがあります。</p>
+                        <ul class="list-disc list-inside space-y-1 text-gray-700 text-sm ml-4 mt-2">
+                            <li>デフォルトでは測定データから<strong>自動計算</strong>された値が表示されます</li>
+                            <li>手動で値を変更することも可能です（例：<code>15.5</code>）</li>
+                            <li>青色の「保存」ボタンをクリックすると、入力した削減率が保存されます</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">5</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">印刷</h4>
+                        <p class="text-gray-700 text-sm">比較画面の右上にある緑色の <button class="bg-green-600 text-white px-3 py-1 rounded text-sm"><i class="fas fa-print"></i> 印刷</button> ボタンをクリックすると、比較表を印刷できます。</p>
+                        <p class="text-gray-700 text-sm mt-2">印刷時は不要なボタンやナビゲーションが自動的に非表示になり、データのみが印刷されます。</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-3">
+                    <div class="step-number">6</div>
+                    <div class="flex-1">
+                        <h4 class="font-semibold mb-1">閉じる</h4>
+                        <p class="text-gray-700 text-sm">比較を終えたら、右上の「×」ボタンまたは下部の「閉じる」ボタンで画面を閉じます。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tip-box">
+                <p class="font-semibold text-green-800 mb-1"><i class="fas fa-lightbulb mr-2"></i>効果的な活用方法</p>
+                <p class="text-green-700 text-sm">比較表を印刷して顧客に提示することで、削減効果を視覚的に説明できます。特に室外機平均値とアンペア削減率の数値が重要です。</p>
+            </div>
+        </section>
+
+        <!-- よくある質問 -->
+        <section class="bg-white rounded-lg shadow-md p-6 mb-8 page-break">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center border-b pb-2">
+                <i class="fas fa-question-circle mr-3 text-blue-600"></i>
+                よくある質問（FAQ）
+            </h2>
+
+            <div class="space-y-4">
+                <div class="border-b pb-4">
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>測定データを間違えて入力してしまいました</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>測定ステータスの横にある黄色の編集ボタン <button class="bg-yellow-500 text-white px-2 py-1 rounded text-xs"><i class="fas fa-edit"></i></button> から既存データを修正できます。</p>
+                </div>
+
+                <div class="border-b pb-4">
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>室外機データの10回分は必ず全部入力しないといけませんか？</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>はい、正確な平均値を算出するため、できるだけ10回分のデータを入力してください。ただし、測定できなかった回は空欄でも保存可能です。</p>
+                </div>
+
+                <div class="border-b pb-4">
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>比較ボタンが表示されません</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>比較ボタンは「✓ 交換前」と「✓ 交換後」の両方が揃っている場合のみ表示されます。片方しか測定が完了していない場合は表示されません。</p>
+                </div>
+
+                <div class="border-b pb-4">
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>アンペア削減率は自動計算されますか？</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>はい、交換前後の室外機平均アンペアから自動計算されます。ただし、比較画面で手動で値を調整することも可能です。</p>
+                </div>
+
+                <div class="border-b pb-4">
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>顧客を削除したい</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>顧客一覧または詳細画面で、赤色の削除ボタン <i class="fas fa-trash text-red-600"></i> をクリックします。削除確認ダイアログが表示されますので、よく確認してから実行してください。</p>
+                </div>
+
+                <div>
+                    <h3 class="font-semibold text-lg text-gray-800 mb-2"><i class="fas fa-q mr-2 text-blue-600"></i>データをバックアップしたい</h3>
+                    <p class="text-gray-700 text-sm"><i class="fas fa-a mr-2 text-green-600"></i>システムのデータは自動的にクラウドに保存されています。定期的なバックアップは管理者が実施しています。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- サポート情報 -->
+        <section class="bg-blue-50 rounded-lg p-6 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                <i class="fas fa-life-ring mr-3 text-blue-600"></i>
+                サポート情報
+            </h2>
+
+            <div class="space-y-3">
+                <p class="text-gray-700">このマニュアルで解決しない問題がある場合は、以下の方法でサポートを受けられます：</p>
+
+                <div class="bg-white rounded p-4">
+                    <h3 class="font-semibold text-lg mb-2 text-blue-600"><i class="fas fa-envelope mr-2"></i>お問い合わせ</h3>
+                    <p class="text-gray-700 text-sm">システム管理者またはサポート担当者にご連絡ください。</p>
+                </div>
+
+                <div class="bg-white rounded p-4">
+                    <h3 class="font-semibold text-lg mb-2 text-green-600"><i class="fas fa-phone mr-2"></i>電話サポート</h3>
+                    <p class="text-gray-700 text-sm">営業時間内（平日 9:00-18:00）であれば、電話でのサポートも可能です。</p>
+                </div>
+
+                <div class="bg-white rounded p-4">
+                    <h3 class="font-semibold text-lg mb-2 text-purple-600"><i class="fas fa-video mr-2"></i>リモート支援</h3>
+                    <p class="text-gray-700 text-sm">操作方法が分からない場合、画面共有でのリモート支援も行っています。</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="bg-gray-800 text-white py-6 mt-12 no-print">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-sm">© 2024 エアコンレトロフィットCRMシステム</p>
+            <p class="text-xs text-gray-400 mt-2">Version 1.0 | Last Updated: 2024-02-17</p>
+        </div>
+    </footer>
+
+    <!-- トップに戻るボタン -->
+    <button onclick="window.scrollTo({top: 0, behavior: 'smooth'})" 
+            class="fixed bottom-6 right-6 bg-blue-600 text-white w-12 h-12 rounded-full shadow-lg hover:bg-blue-700 no-print">
+        <i class="fas fa-arrow-up"></i>
+    </button>
+
+</body>
+</html>
