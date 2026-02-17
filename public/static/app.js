@@ -247,6 +247,10 @@ async function compareMeasurements(acId) {
         const beforeResponse = await axios.get(`/api/measurements/ac/${acId}/before`);
         const afterResponse = await axios.get(`/api/measurements/ac/${acId}/after`);
         
+        // エアコン情報を取得（削減率取得のため）
+        const acResponse = await axios.get(`/api/air-conditioners/${acId}`);
+        const acData = acResponse.data;
+        
         const beforeData = beforeResponse.data;
         const afterData = afterResponse.data;
         
@@ -513,13 +517,16 @@ async function compareMeasurements(acId) {
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                 </tr>
                                 
-                                <!-- 削減率（強調） -->
+                                <!-- 削減率（編集可能） -->
                                 <tr class="bg-green-50">
                                     <td class="border border-gray-300 px-4 py-2 font-bold text-lg">アンペア削減率</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
                                     <td class="border border-gray-300 px-4 py-2 text-center text-gray-400">-</td>
-                                    <td class="border border-gray-300 px-4 py-2 text-center font-bold text-2xl text-green-600">
-                                        ${calculateReductionRate(beforeData.avg_outdoor_amp_before, afterData.avg_outdoor_amp_after)}
+                                    <td class="border border-gray-300 px-4 py-2 text-center">
+                                        <div class="flex items-center justify-center gap-2">
+                                            <input type="number" step="0.1" id="comp-ampere-reduction-rate" value="${acData.ampere_reduction_rate || calculateReductionRate(beforeData.avg_outdoor_amp_before, afterData.avg_outdoor_amp_after).replace('%', '')}" class="w-24 px-2 py-1 text-center border rounded font-bold text-xl text-green-600">
+                                            <span class="font-bold text-xl text-green-600">%</span>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -527,6 +534,9 @@ async function compareMeasurements(acId) {
                     </div>
                     
                     <div class="mt-6 flex justify-end gap-4 no-print">
+                        <button onclick="saveComparisonData(${acId})" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
+                            <i class="fas fa-save mr-2"></i>保存
+                        </button>
                         <button onclick="closeComparisonModal()" class="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600">
                             <i class="fas fa-times mr-2"></i>閉じる
                         </button>
@@ -552,40 +562,30 @@ function closeComparisonModal() {
     }
 }
 
-// 測定ステータス比較データを保存
-async function saveMeasurementComparison(acId) {
+// 比較データを保存（アンペア削減率のみ）
+async function saveComparisonData(acId) {
     try {
-        // 測定データを取得（交換前と交換後は同じレコード）
-        const response = await axios.get(`/api/measurements/ac/${acId}/before`);
-        const measurementData = response.data;
+        // アンペア削減率を取得
+        const reductionRate = parseFloat(document.getElementById('comp-ampere-reduction-rate')?.value);
         
-        if (!measurementData) {
-            alert('測定データが見つかりません');
+        if (isNaN(reductionRate)) {
+            alert('アンペア削減率を正しく入力してください');
             return;
         }
         
-        // 編集された基本情報のみを取得（これらは交換前列のみ編集可能）
-        const updatedData = {
-            measurement_date: document.getElementById('comp-before-measurement-date')?.value || measurementData.measurement_date,
-            measurer_name: document.getElementById('comp-before-measurer')?.value || measurementData.measurer_name,
-            manufacturer: document.getElementById('comp-before-manufacturer')?.value || measurementData.manufacturer,
-            outdoor_unit_model: document.getElementById('comp-before-outdoor-model')?.value || measurementData.outdoor_unit_model
-        };
-        
-        // データを更新（1つのレコードのみ）
-        await axios.put(`/api/measurements/${measurementData.id}`, {
-            ...measurementData,
-            ...updatedData
+        // エアコン情報を更新
+        await axios.put(`/api/air-conditioners/${acId}`, {
+            ampere_reduction_rate: reductionRate
         });
         
-        alert('測定データを保存しました');
+        alert('アンペア削減率を保存しました');
         closeComparisonModal();
         
         // ページをリロードして最新データを表示
         location.reload();
         
     } catch (error) {
-        console.error('測定データ保存エラー:', error);
+        console.error('削減率保存エラー:', error);
         alert('保存に失敗しました: ' + (error.response?.data?.error || error.message));
     }
 }

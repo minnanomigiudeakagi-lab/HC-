@@ -517,8 +517,12 @@ app.get('/api/customers/:id', async (c) => {
       ac.has_before_measurement = !!(measurementData && measurementData.avg_outdoor_amp_before);
       ac.has_after_measurement = !!(measurementData && measurementData.avg_outdoor_amp_after);
       
-      // アンペア減少率を計算
-      if (measurementData && measurementData.avg_outdoor_amp_before && measurementData.avg_outdoor_amp_after) {
+      // アンペア減少率：DBに保存されている値を優先、なければ自動計算
+      if (ac.ampere_reduction_rate !== null && ac.ampere_reduction_rate !== undefined) {
+        // DBに保存された値を使用
+        ac.ampere_reduction_rate = parseFloat(ac.ampere_reduction_rate).toFixed(1);
+      } else if (measurementData && measurementData.avg_outdoor_amp_before && measurementData.avg_outdoor_amp_after) {
+        // 自動計算
         const reduction = ((measurementData.avg_outdoor_amp_before - measurementData.avg_outdoor_amp_after) / measurementData.avg_outdoor_amp_before) * 100;
         ac.ampere_reduction_rate = reduction.toFixed(1);
       } else {
@@ -850,7 +854,7 @@ app.put('/api/air-conditioners/:id', async (c) => {
         heating_days_per_month = ?, heating_months_per_year = ?,
         total_annual_hours = ?, compressor_wear_rate = ?,
         intake_sensor_location = ?, installation_year = ?,
-        annual_power_consumption = ?,
+        annual_power_consumption = ?, ampere_reduction_rate = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).bind(
@@ -876,6 +880,7 @@ app.put('/api/air-conditioners/:id', async (c) => {
       data.intake_sensor_location || null,
       data.installation_year || null,
       data.annual_power_consumption || null,
+      data.ampere_reduction_rate || null,
       id
     ).run();
 
@@ -1099,6 +1104,46 @@ app.put('/api/measurements/:id', async (c) => {
         indoor_intake_temp_after = ?,
         indoor_discharge_temp_after = ?,
         outdoor_temp_after = ?,
+        outdoor_freq_1_before = ?,
+        outdoor_amp_1_before = ?,
+        outdoor_freq_2_before = ?,
+        outdoor_amp_2_before = ?,
+        outdoor_freq_3_before = ?,
+        outdoor_amp_3_before = ?,
+        outdoor_freq_4_before = ?,
+        outdoor_amp_4_before = ?,
+        outdoor_freq_5_before = ?,
+        outdoor_amp_5_before = ?,
+        outdoor_freq_6_before = ?,
+        outdoor_amp_6_before = ?,
+        outdoor_freq_7_before = ?,
+        outdoor_amp_7_before = ?,
+        outdoor_freq_8_before = ?,
+        outdoor_amp_8_before = ?,
+        outdoor_freq_9_before = ?,
+        outdoor_amp_9_before = ?,
+        outdoor_freq_10_before = ?,
+        outdoor_amp_10_before = ?,
+        outdoor_freq_1_after = ?,
+        outdoor_amp_1_after = ?,
+        outdoor_freq_2_after = ?,
+        outdoor_amp_2_after = ?,
+        outdoor_freq_3_after = ?,
+        outdoor_amp_3_after = ?,
+        outdoor_freq_4_after = ?,
+        outdoor_amp_4_after = ?,
+        outdoor_freq_5_after = ?,
+        outdoor_amp_5_after = ?,
+        outdoor_freq_6_after = ?,
+        outdoor_amp_6_after = ?,
+        outdoor_freq_7_after = ?,
+        outdoor_amp_7_after = ?,
+        outdoor_freq_8_after = ?,
+        outdoor_amp_8_after = ?,
+        outdoor_freq_9_after = ?,
+        outdoor_amp_9_after = ?,
+        outdoor_freq_10_after = ?,
+        outdoor_amp_10_after = ?,
         avg_outdoor_freq_before = ?,
         avg_outdoor_amp_before = ?,
         avg_outdoor_freq_after = ?,
@@ -1136,6 +1181,46 @@ app.put('/api/measurements/:id', async (c) => {
       data.indoor_intake_temp_after || null,
       data.indoor_discharge_temp_after || null,
       data.outdoor_temp_after || null,
+      data.outdoor_freq_1_before || null,
+      data.outdoor_amp_1_before || null,
+      data.outdoor_freq_2_before || null,
+      data.outdoor_amp_2_before || null,
+      data.outdoor_freq_3_before || null,
+      data.outdoor_amp_3_before || null,
+      data.outdoor_freq_4_before || null,
+      data.outdoor_amp_4_before || null,
+      data.outdoor_freq_5_before || null,
+      data.outdoor_amp_5_before || null,
+      data.outdoor_freq_6_before || null,
+      data.outdoor_amp_6_before || null,
+      data.outdoor_freq_7_before || null,
+      data.outdoor_amp_7_before || null,
+      data.outdoor_freq_8_before || null,
+      data.outdoor_amp_8_before || null,
+      data.outdoor_freq_9_before || null,
+      data.outdoor_amp_9_before || null,
+      data.outdoor_freq_10_before || null,
+      data.outdoor_amp_10_before || null,
+      data.outdoor_freq_1_after || null,
+      data.outdoor_amp_1_after || null,
+      data.outdoor_freq_2_after || null,
+      data.outdoor_amp_2_after || null,
+      data.outdoor_freq_3_after || null,
+      data.outdoor_amp_3_after || null,
+      data.outdoor_freq_4_after || null,
+      data.outdoor_amp_4_after || null,
+      data.outdoor_freq_5_after || null,
+      data.outdoor_amp_5_after || null,
+      data.outdoor_freq_6_after || null,
+      data.outdoor_amp_6_after || null,
+      data.outdoor_freq_7_after || null,
+      data.outdoor_amp_7_after || null,
+      data.outdoor_freq_8_after || null,
+      data.outdoor_amp_8_after || null,
+      data.outdoor_freq_9_after || null,
+      data.outdoor_amp_9_after || null,
+      data.outdoor_freq_10_after || null,
+      data.outdoor_amp_10_after || null,
       data.avg_outdoor_freq_before || null,
       data.avg_outdoor_amp_before || null,
       data.avg_outdoor_freq_after || null,
