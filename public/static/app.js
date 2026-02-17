@@ -219,6 +219,7 @@ async function showAirConditionerDetail(acId, hasBefore, hasAfter) {
         
         // 基本情報を表示
         document.getElementById('ac-customer-name').textContent = ac.customer_name || '-';
+        document.getElementById('ac-organization-name').textContent = ac.organization_name || '-';
         document.getElementById('ac-location').textContent = ac.location || '-';
         document.getElementById('ac-manufacturer').textContent = ac.manufacturer || '-';
         document.getElementById('ac-outdoor-model').textContent = ac.outdoor_unit_model || '-';
@@ -1215,6 +1216,7 @@ async function loadCustomerDetail(customerId) {
         infoDiv.innerHTML = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div><strong>顧客名:</strong> ${customer.name}</div>
+                <div><strong>組織:</strong> ${customer.organization_name || '-'}</div>
                 <div><strong>施設名:</strong> ${customer.facility_name || '-'}</div>
                 <div><strong>住所:</strong> ${customer.address || '-'}</div>
                 <div><strong>担当者:</strong> ${customer.contact_person || '-'}</div>

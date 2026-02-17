@@ -1633,9 +1633,12 @@ app.get('/api/customers/:id', async (c) => {
   try {
     const id = c.req.param('id');
     
-    const customer = await c.env.DB.prepare(
-      'SELECT * FROM customers WHERE id = ?'
-    ).bind(id).first();
+    const customer = await c.env.DB.prepare(`
+      SELECT c.*, o.name as organization_name
+      FROM customers c
+      LEFT JOIN organizations o ON c.organization_id = o.id
+      WHERE c.id = ?
+    `).bind(id).first();
     
     if (!customer) {
       return c.json({ error: '顧客が見つかりません' }, 404);
@@ -1777,7 +1780,8 @@ app.get('/api/air-conditioners/all', async (c) => {
     const userId = c.req.header('X-User-Id');
     const userRoleName = c.req.header('X-User-Role');
     
-    let query = `
+    // 全件取得（スタッフでも全件表示）
+    const query = `
       SELECT 
         ac.*,
         c.name as customer_name,
@@ -1787,39 +1791,28 @@ app.get('/api/air-conditioners/all', async (c) => {
       FROM air_conditioners ac
       LEFT JOIN customers c ON ac.customer_id = c.id
       LEFT JOIN organizations o ON c.organization_id = o.id
+      ORDER BY ac.created_at DESC
     `;
-    let params = [];
     
-    // スタッフロールの場合は自分の組織の顧客のエアコンのみ取得
-    if (userRoleName === 'staff' && userId) {
-      query += `
-        WHERE c.organization_id IN (
-          SELECT organization_id FROM user_organizations WHERE user_id = ?
-        )
-      `;
-      params.push(userId);
-    }
+    const { results } = await c.env.DB.prepare(query).all();
     
-    query += ' ORDER BY ac.created_at DESC';
-    
-    const { results } = await c.env.DB.prepare(query).bind(...params).all();
-    
-    // スタッフロールの場合は顧客名・組織名をマスク
+    // スタッフロールの場合は、自分の組織以外の顧客名のみマスク（組織名は表示）
     let maskedResults = results;
     if (userRoleName === 'staff' && userId) {
-      // 自分の組織に属していない顧客のデータをマスク
+      // 自分の組織IDを取得
       const userOrgs = await c.env.DB.prepare(`
         SELECT organization_id FROM user_organizations WHERE user_id = ?
       `).bind(userId).all();
       const userOrgIds = userOrgs.results.map(o => o.organization_id);
       
       maskedResults = results.map(ac => {
+        // 自分の組織以外の顧客の場合、顧客名のみマスク
         if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
           return {
             ...ac,
             customer_name: '非公開',
-            customer_facility_name: '非公開',
-            organization_name: '非公開'
+            customer_facility_name: '非公開'
+            // organization_name はマスクしない（そのまま表示）
           };
         }
         return ac;
@@ -1858,7 +1851,7 @@ app.get('/api/air-conditioners/:id/details', async (c) => {
       return c.json({ error: 'エアコン機器が見つかりません' }, 404);
     }
     
-    // スタッフロールの場合、自分の組織に属していない顧客の情報をマスク
+    // スタッフロールの場合、自分の組織に属していない顧客の名前のみマスク（組織名は表示）
     if (userRoleName === 'staff' && userId) {
       const userOrgs = await c.env.DB.prepare(`
         SELECT organization_id FROM user_organizations WHERE user_id = ?
@@ -1868,7 +1861,7 @@ app.get('/api/air-conditioners/:id/details', async (c) => {
       if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
         ac.customer_name = '非公開';
         ac.customer_facility_name = '非公開';
-        ac.organization_name = '非公開';
+        // ac.organization_name はマスクしない（そのまま表示）
       }
     }
     
@@ -2024,13 +2017,38 @@ app.post('/api/air-conditioners', async (c) => {
 app.get('/api/air-conditioners/:id', async (c) => {
   try {
     const id = c.req.param('id');
+    const userId = c.req.header('X-User-Id');
+    const userRoleName = c.req.header('X-User-Role');
     
-    const ac = await c.env.DB.prepare(
-      'SELECT * FROM air_conditioners WHERE id = ?'
-    ).bind(id).first();
+    const ac = await c.env.DB.prepare(`
+      SELECT 
+        ac.*,
+        c.name as customer_name,
+        c.facility_name as customer_facility_name,
+        o.name as organization_name,
+        c.organization_id
+      FROM air_conditioners ac
+      LEFT JOIN customers c ON ac.customer_id = c.id
+      LEFT JOIN organizations o ON c.organization_id = o.id
+      WHERE ac.id = ?
+    `).bind(id).first();
     
     if (!ac) {
       return c.json({ error: 'エアコンが見つかりません' }, 404);
+    }
+    
+    // スタッフロールの場合、自分の組織以外の顧客名のみマスク
+    if (userRoleName === 'staff' && userId) {
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
+        ac.customer_name = '非公開';
+        ac.customer_facility_name = '非公開';
+        // ac.organization_name はマスクしない
+      }
     }
     
     return c.json(ac);
