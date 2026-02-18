@@ -5,7 +5,7 @@
     "dev": "vite",
     "dev:sandbox": "wrangler pages dev dist --d1=webapp-production --local --ip 0.0.0.0 --port 3000",
     "build": "vite build",
-    "postbuild": "cp public/admin.html dist/ && cp public/manual.html dist/ && echo '{\"version\":1,\"include\":[\"/*\"],\"exclude\":[\"/admin.html\",\"/manual.html\",\"/static/*\"]}' > dist/_routes.json",
+    "postbuild": "cp public/admin.html dist/ && cp public/manual.html dist/ && echo '{\"version\":1,\"include\":[\"/*\"],\"exclude\":[\"/static/*\"]}' > dist/_routes.json",
     "preview": "wrangler pages dev",
     "deploy": "npm run build && wrangler pages deploy",
     "deploy:prod": "npm run build && wrangler pages deploy dist --project-name webapp",
