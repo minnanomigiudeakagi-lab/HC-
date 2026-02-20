@@ -1525,13 +1525,13 @@ app.get('/api/air-conditioners/all', async (c) => {
       const userOrgIds = userOrgs.results.map(o => o.organization_id);
       
       maskedResults = results.map(ac => {
-        // 自分の組織以外の顧客の場合、顧客名のみマスク
+        // 自分の組織以外の顧客の場合、顧客名と組織名をマスク
         if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
           return {
             ...ac,
             customer_name: '非公開',
-            customer_facility_name: '非公開'
-            // organization_name はマスクしない（そのまま表示）
+            customer_facility_name: '非公開',
+            organization_name: '非公開'
           };
         }
         return ac;
@@ -1589,7 +1589,7 @@ app.get('/api/air-conditioners/:id/details', async (c) => {
       if (ac.organization_id && !userOrgIds.includes(ac.organization_id)) {
         ac.customer_name = '非公開';
         ac.customer_facility_name = '非公開';
-        // ac.organization_name はマスクしない（そのまま表示）
+        ac.organization_name = '非公開';
       }
     }
     
