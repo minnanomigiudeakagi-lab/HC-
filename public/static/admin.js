@@ -6,6 +6,18 @@ let allRoles = [];
 let allPermissions = [];
 let adminUser = null;
 
+// Axios インターセプター（ヘッダーにユーザー情報を追加）
+axios.interceptors.request.use(config => {
+    if (adminUser) {
+        config.headers['X-User-Id'] = adminUser.id;
+        config.headers['X-User-Role-Id'] = adminUser.role_id;
+        config.headers['X-User-Role'] = adminUser.role_name || '';
+    }
+    return config;
+}, error => {
+    return Promise.reject(error);
+});
+
 // 初期化
 document.addEventListener('DOMContentLoaded', () => {
     // ログイン状態チェック
@@ -612,11 +624,25 @@ async function showRoleModal(roleId = null) {
             document.getElementById('role-name').value = role.name;
             document.getElementById('role-display-name').value = role.display_name;
             document.getElementById('role-description').value = role.description || '';
+            
+            // 権限フラグを設定
+            document.getElementById('role-mask-other-org').checked = role.mask_other_org_customers === 1;
+            document.getElementById('role-can-manage-users').checked = role.can_manage_users === 1;
+            document.getElementById('role-can-manage-roles').checked = role.can_manage_roles === 1;
+            document.getElementById('role-can-manage-orgs').checked = role.can_manage_organizations === 1;
+            document.getElementById('role-can-view-all').checked = role.can_view_all_data === 1;
         }
     } else {
         document.getElementById('role-modal-title').textContent = '新規ロール作成';
         document.getElementById('role-form').reset();
         document.getElementById('role-id').value = '';
+        
+        // デフォルト値を設定
+        document.getElementById('role-mask-other-org').checked = true; // デフォルトはマスク有効
+        document.getElementById('role-can-manage-users').checked = false;
+        document.getElementById('role-can-manage-roles').checked = false;
+        document.getElementById('role-can-manage-orgs').checked = false;
+        document.getElementById('role-can-view-all').checked = false;
     }
     
     document.getElementById('role-modal').classList.remove('hidden');
@@ -635,7 +661,23 @@ document.getElementById('role-form').addEventListener('submit', async (e) => {
     const displayName = document.getElementById('role-display-name').value;
     const description = document.getElementById('role-description').value;
     
-    const data = { name, display_name: displayName, description };
+    // 権限フラグを取得
+    const maskOtherOrg = document.getElementById('role-mask-other-org').checked ? 1 : 0;
+    const canManageUsers = document.getElementById('role-can-manage-users').checked ? 1 : 0;
+    const canManageRoles = document.getElementById('role-can-manage-roles').checked ? 1 : 0;
+    const canManageOrgs = document.getElementById('role-can-manage-orgs').checked ? 1 : 0;
+    const canViewAll = document.getElementById('role-can-view-all').checked ? 1 : 0;
+    
+    const data = { 
+        name, 
+        display_name: displayName, 
+        description,
+        mask_other_org_customers: maskOtherOrg,
+        can_manage_users: canManageUsers,
+        can_manage_roles: canManageRoles,
+        can_manage_organizations: canManageOrgs,
+        can_view_all_data: canViewAll
+    };
     
     try {
         if (roleId) {

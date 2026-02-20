@@ -10,6 +10,7 @@ axios.interceptors.request.use(config => {
     if (currentUser) {
         config.headers['X-User-Id'] = currentUser.id;
         config.headers['X-User-Role'] = currentUser.role_name || '';
+        config.headers['X-User-Role-Id'] = currentUser.role_id || '';
     }
     return config;
 }, error => {

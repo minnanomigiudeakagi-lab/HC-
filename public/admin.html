@@ -360,6 +360,32 @@
                     <textarea id="role-description" rows="3" class="w-full border rounded px-3 py-2"></textarea>
                 </div>
 
+                <div class="border-t pt-4 mt-4">
+                    <h4 class="text-sm font-semibold mb-3 text-gray-700">権限設定</h4>
+                    <div class="space-y-2">
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" id="role-mask-other-org" class="rounded">
+                            <span class="text-sm">所属組織以外の顧客情報をマスク</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" id="role-can-manage-users" class="rounded">
+                            <span class="text-sm">ユーザー管理権限</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" id="role-can-manage-roles" class="rounded">
+                            <span class="text-sm">ロール管理権限</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" id="role-can-manage-orgs" class="rounded">
+                            <span class="text-sm">組織管理権限</span>
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <input type="checkbox" id="role-can-view-all" class="rounded">
+                            <span class="text-sm">全データ閲覧権限（スーパー管理者用）</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="flex gap-2 justify-end">
                     <button type="button" onclick="closeRoleModal()" class="px-4 py-2 border rounded hover:bg-gray-100">
                         キャンセル

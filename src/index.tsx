@@ -1154,9 +1154,9 @@ app.post('/api/auth/login', async (c) => {
       return c.json({ error: 'パスワードが正しくありません' }, 401);
     }
     
-    // ロール名を取得
+    // ロール名と権限を取得
     const role = await c.env.DB.prepare(
-      'SELECT name, display_name FROM roles WHERE id = ?'
+      'SELECT name, display_name, mask_other_org_customers, can_manage_users, can_manage_roles, can_manage_organizations, can_view_all_data FROM roles WHERE id = ?'
     ).bind(user.role_id).first();
     
     // 所属組織を取得
@@ -1183,7 +1183,14 @@ app.post('/api/auth/login', async (c) => {
         role_name: role?.name || '',
         role_display_name: role?.display_name || '',
         company_name: user.company_name,
-        organizations: organizations.results || []
+        organizations: organizations.results || [],
+        permissions: {
+          mask_other_org_customers: role?.mask_other_org_customers || 1,
+          can_manage_users: role?.can_manage_users || 0,
+          can_manage_roles: role?.can_manage_roles || 0,
+          can_manage_organizations: role?.can_manage_organizations || 0,
+          can_view_all_data: role?.can_view_all_data || 0
+        }
       }
     });
   } catch (error) {
@@ -1381,9 +1388,17 @@ app.get('/api/air-conditioners/all', async (c) => {
   try {
     // リクエストヘッダーからユーザー情報を取得
     const userId = c.req.header('X-User-Id');
-    const userRoleName = c.req.header('X-User-Role');
+    const userRoleId = c.req.header('X-User-Role-Id');
     
-    // 全件取得（スタッフでも全件表示）
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT mask_other_org_customers, can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    // 全件取得
     const query = `
       SELECT 
         ac.*,
@@ -1399,9 +1414,9 @@ app.get('/api/air-conditioners/all', async (c) => {
     
     const { results } = await c.env.DB.prepare(query).all();
     
-    // スタッフロールの場合は、自分の組織以外の顧客名のみマスク（組織名は表示）
+    // マスク処理（mask_other_org_customersフラグが1の場合のみ）
     let maskedResults = results;
-    if (userRoleName === 'staff' && userId) {
+    if (rolePermissions && rolePermissions.mask_other_org_customers && userId) {
       // 自分の組織IDを取得
       const userOrgs = await c.env.DB.prepare(`
         SELECT organization_id FROM user_organizations WHERE user_id = ?
@@ -1454,8 +1469,17 @@ app.get('/api/air-conditioners/:id/details', async (c) => {
       return c.json({ error: 'エアコン機器が見つかりません' }, 404);
     }
     
-    // スタッフロールの場合、自分の組織に属していない顧客の名前のみマスク（組織名は表示）
-    if (userRoleName === 'staff' && userId) {
+    // ユーザーのロール権限を取得してマスク処理
+    const userRoleId = c.req.header('X-User-Role-Id');
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT mask_other_org_customers FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    // mask_other_org_customersフラグが1の場合のみマスク処理
+    if (rolePermissions && rolePermissions.mask_other_org_customers && userId) {
       const userOrgs = await c.env.DB.prepare(`
         SELECT organization_id FROM user_organizations WHERE user_id = ?
       `).bind(userId).all();
@@ -5890,12 +5914,34 @@ app.get('/api/admin/roles', async (c) => {
 // ロール作成
 app.post('/api/admin/roles', async (c) => {
   try {
-    const { name, display_name, description } = await c.req.json();
+    const { 
+      name, 
+      display_name, 
+      description,
+      mask_other_org_customers,
+      can_manage_users,
+      can_manage_roles,
+      can_manage_organizations,
+      can_view_all_data
+    } = await c.req.json();
     
     const result = await c.env.DB.prepare(`
-      INSERT INTO roles (name, display_name, description)
-      VALUES (?, ?, ?)
-    `).bind(name, display_name, description || null).run();
+      INSERT INTO roles (
+        name, display_name, description,
+        mask_other_org_customers, can_manage_users, can_manage_roles,
+        can_manage_organizations, can_view_all_data
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      name, 
+      display_name, 
+      description || null,
+      mask_other_org_customers !== undefined ? mask_other_org_customers : 1,
+      can_manage_users !== undefined ? can_manage_users : 0,
+      can_manage_roles !== undefined ? can_manage_roles : 0,
+      can_manage_organizations !== undefined ? can_manage_organizations : 0,
+      can_view_all_data !== undefined ? can_view_all_data : 0
+    ).run();
     
     return c.json({ success: true, id: result.meta.last_row_id });
   } catch (error) {
@@ -5908,13 +5954,35 @@ app.post('/api/admin/roles', async (c) => {
 app.put('/api/admin/roles/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    const { name, display_name, description } = await c.req.json();
+    const { 
+      name, 
+      display_name, 
+      description,
+      mask_other_org_customers,
+      can_manage_users,
+      can_manage_roles,
+      can_manage_organizations,
+      can_view_all_data
+    } = await c.req.json();
     
     await c.env.DB.prepare(`
       UPDATE roles 
-      SET name = ?, display_name = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+      SET name = ?, display_name = ?, description = ?,
+          mask_other_org_customers = ?, can_manage_users = ?, can_manage_roles = ?,
+          can_manage_organizations = ?, can_view_all_data = ?,
+          updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(name, display_name, description || null, id).run();
+    `).bind(
+      name, 
+      display_name, 
+      description || null,
+      mask_other_org_customers !== undefined ? mask_other_org_customers : 1,
+      can_manage_users !== undefined ? can_manage_users : 0,
+      can_manage_roles !== undefined ? can_manage_roles : 0,
+      can_manage_organizations !== undefined ? can_manage_organizations : 0,
+      can_view_all_data !== undefined ? can_view_all_data : 0,
+      id
+    ).run();
     
     return c.json({ success: true });
   } catch (error) {
@@ -5997,18 +6065,59 @@ app.get('/api/admin/permissions', async (c) => {
 // ユーザー一覧取得（管理画面用）
 app.get('/api/admin/users', async (c) => {
   try {
-    const users = await c.env.DB.prepare(`
+    // リクエストヘッダーからユーザー情報を取得
+    const userId = c.req.header('X-User-Id');
+    const userRoleId = c.req.header('X-User-Role-Id');
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data, name FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    let query = `
       SELECT u.id, u.username, u.email, u.role_id, u.company_name, u.status, 
         u.password_plain, u.created_at, u.last_login_at,
         r.display_name as role_name,
-        GROUP_CONCAT(o.name, ', ') as organization_names
+        GROUP_CONCAT(DISTINCT o.name, ', ') as organization_names,
+        GROUP_CONCAT(DISTINCT CAST(uo.organization_id AS TEXT), ',') as organization_ids
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
       LEFT JOIN user_organizations uo ON u.id = uo.user_id
       LEFT JOIN organizations o ON uo.organization_id = o.id
+    `;
+    
+    let params = [];
+    
+    // スーパー管理者以外は自組織のユーザーのみ表示
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
+      // 自分の組織IDを取得
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      
+      if (userOrgs.results && userOrgs.results.length > 0) {
+        const userOrgIds = userOrgs.results.map(o => o.organization_id);
+        const placeholders = userOrgIds.map(() => '?').join(',');
+        
+        query += `
+          WHERE u.id IN (
+            SELECT user_id FROM user_organizations 
+            WHERE organization_id IN (${placeholders})
+          )
+        `;
+        params = userOrgIds;
+      }
+    }
+    
+    query += `
       GROUP BY u.id
       ORDER BY u.created_at DESC
-    `).all();
+    `;
+    
+    const users = await c.env.DB.prepare(query).bind(...params).all();
     
     return c.json({ users: users.results || [] });
   } catch (error) {
