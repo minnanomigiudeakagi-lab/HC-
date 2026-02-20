@@ -5840,6 +5840,14 @@ app.post('/api/admin/auth/login', async (c) => {
     if (user.password_hash !== password) {
       return c.json({ error: 'パスワードが正しくありません' }, 401);
     }
+    
+    // ユーザーの所属組織を取得
+    const organizations = await c.env.DB.prepare(`
+      SELECT o.id, o.name 
+      FROM organizations o
+      INNER JOIN user_organizations uo ON o.id = uo.organization_id
+      WHERE uo.user_id = ?
+    `).bind(user.id).all();
 
     return c.json({ 
       success: true,
@@ -5847,7 +5855,9 @@ app.post('/api/admin/auth/login', async (c) => {
         id: user.id,
         username: user.username,
         email: user.email,
+        role_id: user.role_id,
         role_name: user.role_name,
+        organizations: organizations.results || [],
         permissions: {
           can_manage_users: user.can_manage_users || 0,
           can_manage_roles: user.can_manage_roles || 0,
@@ -5878,13 +5888,45 @@ const requireAdmin = async (c: any, next: any) => {
 // 組織一覧取得
 app.get('/api/admin/organizations', async (c) => {
   try {
-    const organizations = await c.env.DB.prepare(`
+    // リクエストヘッダーからユーザー情報を取得
+    const userId = c.req.header('X-User-Id');
+    const userRoleId = c.req.header('X-User-Role-Id');
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    let query = `
       SELECT o.*, 
         (SELECT name FROM organizations WHERE id = o.parent_id) as parent_name,
         (SELECT COUNT(*) FROM user_organizations uo WHERE uo.organization_id = o.id) as member_count
       FROM organizations o
-      ORDER BY o.name
-    `).all();
+    `;
+    let params = [];
+    
+    // スーパー管理者以外は自組織のみ表示
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
+      // 自分の組織IDを取得
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      
+      if (userOrgs.results && userOrgs.results.length > 0) {
+        const userOrgIds = userOrgs.results.map(o => o.organization_id);
+        const placeholders = userOrgIds.map(() => '?').join(',');
+        
+        query += ` WHERE o.id IN (${placeholders})`;
+        params = userOrgIds;
+      }
+    }
+    
+    query += ` ORDER BY o.name`;
+    
+    const organizations = await c.env.DB.prepare(query).bind(...params).all();
     
     return c.json({ organizations: organizations.results || [] });
   } catch (error) {

@@ -215,7 +215,7 @@ async function showUserModal(userId = null) {
         await loadRoles();
     }
     
-    // 組織一覧を取得
+    // 組織一覧を取得（権限に応じてフィルタ済み）
     if (allOrganizations.length === 0) {
         await loadOrganizations();
     }
@@ -227,17 +227,22 @@ async function showUserModal(userId = null) {
         roleSelect.innerHTML += `<option value="${role.id}">${role.display_name}</option>`;
     });
     
-    // 組織チェックボックスを更新
+    // 組織チェックボックスを更新（管理者は自組織のみ表示される）
     const orgDiv = document.getElementById('user-organizations');
     orgDiv.innerHTML = '';
-    allOrganizations.forEach(org => {
-        orgDiv.innerHTML += `
-            <label class="flex items-center gap-2">
-                <input type="checkbox" name="user-org" value="${org.id}" class="rounded">
-                <span class="text-sm">${org.name}</span>
-            </label>
-        `;
-    });
+    
+    if (allOrganizations.length === 0) {
+        orgDiv.innerHTML = '<p class="text-sm text-gray-500">選択可能な組織がありません</p>';
+    } else {
+        allOrganizations.forEach(org => {
+            orgDiv.innerHTML += `
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" name="user-org" value="${org.id}" class="rounded">
+                    <span class="text-sm">${org.name}</span>
+                </label>
+            `;
+        });
+    }
     
     // モーダルタイトルとフォームをリセット
     if (userId) {
@@ -272,6 +277,17 @@ async function showUserModal(userId = null) {
         document.getElementById('user-password').setAttribute('required', 'required');
         document.getElementById('user-form').reset();
         document.getElementById('user-id').value = '';
+        
+        // 新規作成時: 管理者の場合は自組織を自動選択
+        if (adminUser && adminUser.permissions && !adminUser.permissions.can_view_all_data) {
+            // 管理者の組織を自動選択
+            const adminOrgIds = (adminUser.organizations || []).map(org => org.id);
+            document.querySelectorAll('input[name="user-org"]').forEach(checkbox => {
+                if (adminOrgIds.includes(parseInt(checkbox.value))) {
+                    checkbox.checked = true;
+                }
+            });
+        }
     }
     
     document.getElementById('user-modal').classList.remove('hidden');
