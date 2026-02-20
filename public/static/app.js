@@ -148,12 +148,27 @@ function populateOrganizationSelect() {
     if (!select) return;
     
     select.innerHTML = '<option value="">選択してください</option>';
-    allOrganizations.forEach(org => {
+    
+    // 権限に基づいて表示する組織をフィルタ
+    let organizationsToShow = allOrganizations;
+    
+    // can_view_all_dataが0の場合は自分の組織のみ表示
+    if (currentUser && currentUser.permissions && !currentUser.permissions.can_view_all_data) {
+        const userOrgIds = (currentUser.organizations || []).map(org => org.id);
+        organizationsToShow = allOrganizations.filter(org => userOrgIds.includes(org.id));
+    }
+    
+    organizationsToShow.forEach(org => {
         const option = document.createElement('option');
         option.value = org.id;
         option.textContent = org.name;
         select.appendChild(option);
     });
+    
+    // 新規登録時: ユーザーの組織が1つしかない場合は自動選択
+    if (!document.getElementById('customer-edit-id').value && organizationsToShow.length === 1) {
+        select.value = organizationsToShow[0].id;
+    }
 }
 
 function showCustomerDetail(customerId) {

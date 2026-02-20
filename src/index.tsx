@@ -1208,7 +1208,18 @@ app.get('/api/customers', async (c) => {
   try {
     // リクエストヘッダーからユーザー情報を取得（フロントエンドから送信される想定）
     const userId = c.req.header('X-User-Id');
-    const userRoleName = c.req.header('X-User-Role');
+    const userRoleId = c.req.header('X-User-Role-Id');
+    
+    console.log('[API/customers] userId:', userId, 'roleId:', userRoleId);
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+      console.log('[API/customers] rolePermissions:', rolePermissions);
+    }
     
     let query = `
       SELECT c.*, o.name as organization_name
@@ -1217,8 +1228,8 @@ app.get('/api/customers', async (c) => {
     `;
     let params = [];
     
-    // スタッフロールの場合は自分の組織の顧客のみ取得
-    if (userRoleName === 'staff' && userId) {
+    // can_view_all_dataが0（false）の場合は自分の組織の顧客のみ取得
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
       query += `
         WHERE c.organization_id IN (
           SELECT organization_id FROM user_organizations WHERE user_id = ?
@@ -1242,6 +1253,16 @@ app.get('/api/customers', async (c) => {
 app.get('/api/customers/:id', async (c) => {
   try {
     const id = c.req.param('id');
+    const userId = c.req.header('X-User-Id');
+    const userRoleId = c.req.header('X-User-Role-Id');
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
     
     const customer = await c.env.DB.prepare(`
       SELECT c.*, o.name as organization_name
@@ -1252,6 +1273,20 @@ app.get('/api/customers/:id', async (c) => {
     
     if (!customer) {
       return c.json({ error: '顧客が見つかりません' }, 404);
+    }
+    
+    // can_view_all_dataが0（false）の場合、自分の組織の顧客のみアクセス可能
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
+      // 自分の組織IDを取得
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      // 顧客の組織が自分の組織に含まれていない場合はアクセス拒否
+      if (customer.organization_id && !userOrgIds.includes(customer.organization_id)) {
+        return c.json({ error: 'この顧客情報にアクセスする権限がありません' }, 403);
+      }
     }
 
     // 関連するエアコン情報を取得
@@ -1328,8 +1363,41 @@ app.put('/api/customers/:id', async (c) => {
   try {
     const id = c.req.param('id');
     const data = await c.req.json();
+    const userId = c.req.header('X-User-Id');
+    const userRoleId = c.req.header('X-User-Role-Id');
     
     console.log('顧客更新データ:', data);
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    // can_view_all_dataが0（false）の場合、自分の組織の顧客のみ編集可能
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
+      // 顧客の組織を取得
+      const customer = await c.env.DB.prepare(
+        'SELECT organization_id FROM customers WHERE id = ?'
+      ).bind(id).first();
+      
+      if (!customer) {
+        return c.json({ error: '顧客が見つかりません' }, 404);
+      }
+      
+      // 自分の組織IDを取得
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      // 顧客の組織が自分の組織に含まれていない場合はアクセス拒否
+      if (customer.organization_id && !userOrgIds.includes(customer.organization_id)) {
+        return c.json({ error: 'この顧客情報を編集する権限がありません' }, 403);
+      }
+    }
     
     await c.env.DB.prepare(`
       UPDATE customers SET
@@ -1369,6 +1437,39 @@ app.put('/api/customers/:id', async (c) => {
 app.delete('/api/customers/:id', async (c) => {
   try {
     const id = c.req.param('id');
+    const userId = c.req.header('X-User-Id');
+    const userRoleId = c.req.header('X-User-Role-Id');
+    
+    // ユーザーのロール権限を取得
+    let rolePermissions = null;
+    if (userRoleId) {
+      rolePermissions = await c.env.DB.prepare(
+        'SELECT can_view_all_data FROM roles WHERE id = ?'
+      ).bind(userRoleId).first();
+    }
+    
+    // can_view_all_dataが0（false）の場合、自分の組織の顧客のみ削除可能
+    if (rolePermissions && !rolePermissions.can_view_all_data && userId) {
+      // 顧客の組織を取得
+      const customer = await c.env.DB.prepare(
+        'SELECT organization_id FROM customers WHERE id = ?'
+      ).bind(id).first();
+      
+      if (!customer) {
+        return c.json({ error: '顧客が見つかりません' }, 404);
+      }
+      
+      // 自分の組織IDを取得
+      const userOrgs = await c.env.DB.prepare(`
+        SELECT organization_id FROM user_organizations WHERE user_id = ?
+      `).bind(userId).all();
+      const userOrgIds = userOrgs.results.map(o => o.organization_id);
+      
+      // 顧客の組織が自分の組織に含まれていない場合はアクセス拒否
+      if (customer.organization_id && !userOrgIds.includes(customer.organization_id)) {
+        return c.json({ error: 'この顧客情報を削除する権限がありません' }, 403);
+      }
+    }
     
     await c.env.DB.prepare('DELETE FROM customers WHERE id = ?').bind(id).run();
     
