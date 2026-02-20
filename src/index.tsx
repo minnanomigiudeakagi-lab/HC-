@@ -6131,6 +6131,8 @@ app.post('/api/admin/users', async (c) => {
   try {
     const { username, password, email, role_id, company_name, organization_ids } = await c.req.json();
     
+    console.log('Creating user:', { username, email, role_id, company_name, organization_ids });
+    
     // ユーザー作成（password_hashとpassword_plainの両方を保存）
     const result = await c.env.DB.prepare(`
       INSERT INTO users (username, password_hash, password_plain, email, role_id, company_name, status)
@@ -6139,9 +6141,12 @@ app.post('/api/admin/users', async (c) => {
     
     const userId = result.meta.last_row_id;
     
+    console.log('User created with ID:', userId);
+    
     // 組織に所属
     if (organization_ids && organization_ids.length > 0) {
       for (const orgId of organization_ids) {
+        console.log('Adding user to organization:', orgId);
         await c.env.DB.prepare(`
           INSERT INTO user_organizations (user_id, organization_id)
           VALUES (?, ?)
@@ -6152,7 +6157,8 @@ app.post('/api/admin/users', async (c) => {
     return c.json({ success: true, id: userId });
   } catch (error) {
     console.error('Error creating user:', error);
-    return c.json({ error: 'ユーザーの作成に失敗しました' }, 500);
+    console.error('Error details:', error.message, error.stack);
+    return c.json({ error: 'ユーザーの作成に失敗しました', details: error.message }, 500);
   }
 });
 

@@ -218,10 +218,9 @@ async function showUserModal(userId = null) {
             document.getElementById('user-status').value = user.status || 'active';
             
             // 所属組織をチェック
-            const userOrgIds = user.organization_names ? user.organization_names.split(', ').map(name => {
-                const org = allOrganizations.find(o => o.name === name);
-                return org ? org.id : null;
-            }).filter(id => id !== null) : [];
+            const userOrgIds = user.organization_ids 
+                ? user.organization_ids.split(',').map(id => parseInt(id.trim()))
+                : [];
             
             document.querySelectorAll('input[name="user-org"]').forEach(checkbox => {
                 checkbox.checked = userOrgIds.includes(parseInt(checkbox.value));
@@ -276,14 +275,17 @@ document.getElementById('user-form').addEventListener('submit', async (e) => {
             alert('ユーザーを更新しました');
         } else {
             // 新規作成
-            await axios.post('/api/admin/users', data);
+            const response = await axios.post('/api/admin/users', data);
+            console.log('User created:', response.data);
             alert('ユーザーを作成しました');
         }
         closeUserModal();
         loadUsers();
     } catch (error) {
         console.error('Error saving user:', error);
-        alert('ユーザーの保存に失敗しました: ' + (error.response?.data?.error || error.message));
+        console.error('Error response:', error.response);
+        const errorMessage = error.response?.data?.details || error.response?.data?.error || error.message;
+        alert('ユーザーの保存に失敗しました: ' + errorMessage);
     }
 });
 
