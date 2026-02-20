@@ -43,15 +43,54 @@ function showLoginScreen() {
 function showAdminScreen() {
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('admin-screen').classList.remove('hidden');
-    document.getElementById('admin-username-display').textContent = `ログイン中: ${adminUser.username}`;
+    document.getElementById('admin-username-display').textContent = `ログイン中: ${adminUser.username} (${adminUser.role_name === 'super_admin' ? 'スーパー管理者' : '管理者'})`;
     
-    // デフォルトタブを表示
-    showTab('users');
+    // 権限に基づいてタブを制御
+    const permissions = adminUser.permissions || {};
+    
+    // 組織管理タブ: can_manage_organizations が必要
+    const orgTab = document.getElementById('tab-organizations');
+    if (orgTab) {
+        if (permissions.can_manage_organizations) {
+            orgTab.classList.remove('hidden');
+        } else {
+            orgTab.classList.add('hidden');
+        }
+    }
+    
+    // ロール管理タブ: can_manage_roles が必要
+    const roleTab = document.getElementById('tab-roles');
+    if (roleTab) {
+        if (permissions.can_manage_roles) {
+            roleTab.classList.remove('hidden');
+        } else {
+            roleTab.classList.add('hidden');
+        }
+    }
+    
+    // ユーザー管理タブ: can_manage_users が必要（常に表示）
+    const userTab = document.getElementById('tab-users');
+    if (userTab) {
+        if (permissions.can_manage_users) {
+            userTab.classList.remove('hidden');
+        } else {
+            userTab.classList.add('hidden');
+        }
+    }
+    
+    // デフォルトタブを表示（権限のある最初のタブ）
+    if (permissions.can_manage_users) {
+        showTab('users');
+    } else if (permissions.can_manage_organizations) {
+        showTab('organizations');
+    } else if (permissions.can_manage_roles) {
+        showTab('roles');
+    }
     
     // データをロード
-    loadUsers();
-    loadOrganizations();
-    loadRoles();
+    if (permissions.can_manage_users) loadUsers();
+    if (permissions.can_manage_organizations) loadOrganizations();
+    if (permissions.can_manage_roles) loadRoles();
     loadPermissions();
 }
 

@@ -5825,16 +5825,16 @@ app.post('/api/admin/auth/login', async (c) => {
   try {
     const { username, password } = await c.req.json();
     
-    // スーパー管理者ロールのユーザーのみ認証
+    // スーパー管理者または管理者ロールのユーザーのみ認証
     const user = await c.env.DB.prepare(`
-      SELECT u.*, r.name as role_name
+      SELECT u.*, r.name as role_name, r.can_manage_users, r.can_manage_roles, r.can_manage_organizations, r.can_view_all_data
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
-      WHERE u.username = ? AND u.status = ? AND r.name = ?
-    `).bind(username, 'active', 'super_admin').first();
+      WHERE u.username = ? AND u.status = ? AND (r.name = ? OR r.name = ?)
+    `).bind(username, 'active', 'super_admin', 'admin').first();
 
     if (!user) {
-      return c.json({ error: 'スーパー管理者権限がありません' }, 403);
+      return c.json({ error: '管理者権限がありません' }, 403);
     }
 
     if (user.password_hash !== password) {
@@ -5847,7 +5847,13 @@ app.post('/api/admin/auth/login', async (c) => {
         id: user.id,
         username: user.username,
         email: user.email,
-        role_name: user.role_name
+        role_name: user.role_name,
+        permissions: {
+          can_manage_users: user.can_manage_users || 0,
+          can_manage_roles: user.can_manage_roles || 0,
+          can_manage_organizations: user.can_manage_organizations || 0,
+          can_view_all_data: user.can_view_all_data || 0
+        }
       }
     });
   } catch (error) {
