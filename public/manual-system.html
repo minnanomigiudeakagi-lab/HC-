@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>システムマニュアル - エアコンレトロフィットCRM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .manual-section {
+            scroll-margin-top: 80px;
+        }
+        .manual-nav-item.active {
+            background-color: #eef2ff;
+            color: #4f46e5;
+            border-left: 3px solid #4f46e5;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- ヘッダー -->
+    <header class="bg-white shadow-sm fixed top-0 left-0 right-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i class="fas fa-book text-indigo-600 text-2xl"></i>
+                <h1 class="text-xl font-bold text-gray-800">システムマニュアル</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="user-role-display" class="text-sm text-gray-600"></span>
+                <button onclick="backToSystem()" class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
+                    <i class="fas fa-arrow-left mr-2"></i>システムに戻る
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="pt-20 flex max-w-7xl mx-auto">
+        <!-- サイドバーナビゲーション -->
+        <aside class="w-64 bg-white shadow-sm h-screen sticky top-20 overflow-y-auto">
+            <nav class="p-4" id="manual-nav">
+                <!-- 動的に生成 -->
+            </nav>
+        </aside>
+
+        <!-- メインコンテンツ -->
+        <main class="flex-1 p-8" id="manual-content">
+            <!-- 動的に生成 -->
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <script>
+        let currentUser = null;
+
+        // ログイン状態チェック
+        document.addEventListener('DOMContentLoaded', () => {
+            const storedUser = sessionStorage.getItem('user');
+            if (!storedUser) {
+                alert('ログインが必要です');
+                window.location.href = '/';
+                return;
+            }
+            
+            currentUser = JSON.parse(storedUser);
+            document.getElementById('user-role-display').textContent = `ログイン中: ${currentUser.username} (${currentUser.role_display_name || currentUser.role_name})`;
+            
+            // マニュアル生成
+            generateManual();
+        });
+
+        function backToSystem() {
+            window.location.href = '/';
+        }
+
+        function generateManual() {
+            const roleId = currentUser.role_id;
+            const roleName = currentUser.role_name;
+            
+            // ロールに応じたマニュアルセクションを定義
+            const manualSections = getManualSections(roleId, roleName);
+            
+            // ナビゲーション生成
+            generateNavigation(manualSections);
+            
+            // コンテンツ生成
+            generateContent(manualSections);
+            
+            // スクロールイベント設定
+            setupScrollSpy();
+        }
+
+        function getManualSections(roleId, roleName) {
+            const baseSections = [
+                {
+                    id: 'overview',
+                    title: 'システム概要',
+                    icon: 'fa-home',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">エアコンレトロフィットCRMシステムとは</h2>
+                        <p class="text-gray-700 mb-4">
+                            エアコンレトロフィットCRMは、空調設備のレトロフィット（改修）業務を効率的に管理するための顧客関係管理システムです。
+                        </p>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                このマニュアルはあなたのロール（${currentUser.role_display_name}）に応じた機能を説明しています。
+                            </p>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">主な機能</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>顧客情報の一元管理</li>
+                            <li>エアコン機器情報の登録・管理</li>
+                            <li>交換前後の測定データ管理</li>
+                            <li>省エネ効果の可視化</li>
+                            <li>組織・ユーザー管理</li>
+                            <li>ロールベースのアクセス制御</li>
+                        </ul>
+                    `
+                },
+                {
+                    id: 'login',
+                    title: 'ログイン方法',
+                    icon: 'fa-sign-in-alt',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">システムへのログイン</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">1. アクセス方法</h3>
+                        <div class="bg-gray-100 p-4 rounded mb-4">
+                            <p class="text-sm text-gray-600 mb-2">システムURL:</p>
+                            <code class="bg-white px-3 py-2 rounded border text-indigo-600 font-mono">${window.location.origin}/</code>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">2. ログイン手順</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>上記URLにアクセスします</li>
+                            <li>ログイン画面でユーザー名とパスワードを入力します</li>
+                            <li>「ログイン」ボタンをクリックします</li>
+                            <li>ダッシュボード画面が表示されます</li>
+                        </ol>
+                        
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mt-6">
+                            <p class="text-sm text-yellow-700">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                <strong>注意:</strong> ログイン情報は厳重に管理してください。他者と共有しないでください。
+                            </p>
+                        </div>
+                    `
+                },
+                {
+                    id: 'dashboard',
+                    title: 'ダッシュボード',
+                    icon: 'fa-tachometer-alt',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">ダッシュボード画面</h2>
+                        <p class="text-gray-700 mb-4">
+                            ログイン後、最初に表示される画面です。システム全体の概要を確認できます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">表示内容</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>顧客数:</strong> 登録されている顧客の総数</li>
+                            <li><strong>エアコン機器数:</strong> 管理されているエアコン機器の総数</li>
+                            <li><strong>測定完了数:</strong> 交換前後の測定が完了した機器数</li>
+                            <li><strong>平均削減率:</strong> 全体の平均アンペア削減率</li>
+                        </ul>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">グラフ表示</h3>
+                        <p class="text-gray-700 mb-4">
+                            ダッシュボードには以下のグラフが表示されます：
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>メーカー別機器数の円グラフ</li>
+                            <li>削減率分布のヒストグラム</li>
+                        </ul>
+                    `
+                },
+                {
+                    id: 'customers',
+                    title: '顧客管理',
+                    icon: 'fa-users',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">顧客管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">顧客一覧の表示</h3>
+                        <p class="text-gray-700 mb-4">
+                            画面上部のナビゲーションから「顧客管理」をクリックすると、登録されている顧客一覧が表示されます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">フィルター機能</h3>
+                        <p class="text-gray-700 mb-4">以下の条件で顧客を絞り込むことができます：</p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>検索:</strong> 顧客名・施設名で検索</li>
+                            <li><strong>組織:</strong> 所属組織でフィルター</li>
+                            <li><strong>電力会社:</strong> 契約電力会社でフィルター</li>
+                            <li><strong>契約種別:</strong> 電力契約の種類でフィルター</li>
+                        </ul>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規顧客登録</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「新規登録」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>顧客名（必須）</li>
+                                    <li>組織（必須）</li>
+                                    <li>施設名</li>
+                                    <li>住所</li>
+                                    <li>担当者名・メール・電話番号</li>
+                                    <li>電力会社・契約種別・契約電力</li>
+                                    <li>基本料金・電力単価・デマンド料金</li>
+                                    <li>備考</li>
+                                </ul>
+                            </li>
+                            <li>「登録」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">顧客情報の編集</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>顧客一覧から対象の顧客をクリック</li>
+                            <li>顧客詳細画面で「編集」ボタンをクリック</li>
+                            <li>情報を修正</li>
+                            <li>「更新」ボタンをクリック</li>
+                        </ol>
+                    `
+                },
+                {
+                    id: 'airconditioners',
+                    title: 'エアコン機器管理',
+                    icon: 'fa-wind',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">エアコン機器管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">機器登録方法</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>顧客詳細画面で「エアコン機器登録」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>設置場所（必須）</li>
+                                    <li>室外機設置場所</li>
+                                    <li>メーカー（必須）</li>
+                                    <li>型番（必須）</li>
+                                    <li>定格能力（冷房・暖房）</li>
+                                    <li>室内機台数</li>
+                                    <li>圧縮機消費割合</li>
+                                </ul>
+                            </li>
+                            <li>「登録」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">全エアコン機器一覧</h3>
+                        <p class="text-gray-700 mb-4">
+                            ナビゲーションから「エアコン機器一覧」をクリックすると、すべての顧客のエアコン機器を一覧表示できます。
+                        </p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-4">フィルター機能</h4>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>検索:</strong> 顧客名・設置場所で検索</li>
+                            <li><strong>組織:</strong> 所属組織でフィルター</li>
+                            <li><strong>メーカー:</strong> 機器メーカーでフィルター</li>
+                            <li><strong>冷媒:</strong> 冷媒種類でフィルター</li>
+                            <li><strong>設置場所:</strong> 室外機設置場所でフィルター</li>
+                        </ul>
+                        
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-6">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                <strong>データマスク機能:</strong> 自分が所属していない組織の機器情報は、顧客名・施設名・組織名が「非公開」と表示されます（スーパー管理者を除く）。
+                            </p>
+                        </div>
+                    `
+                },
+                {
+                    id: 'measurements',
+                    title: '測定データ管理',
+                    icon: 'fa-chart-line',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">測定データ管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">交換前測定</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>エアコン機器詳細画面で「交換前測定」ボタンをクリック</li>
+                            <li>以下の測定データを入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>測定日時</li>
+                                    <li>室内機吸込温度</li>
+                                    <li>室内機吹出温度</li>
+                                    <li>室外機温度</li>
+                                    <li>室外機電流値（各相）</li>
+                                    <li>平均アンペア（自動計算）</li>
+                                </ul>
+                            </li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">交換後測定</h3>
+                        <p class="text-gray-700 mb-4">
+                            交換前測定と同様の手順で、交換後の測定データを登録します。
+                        </p>
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-4">
+                            <p class="text-sm text-yellow-700">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                交換後測定は、エアコンが安定稼働してから実施することをおすすめします。
+                            </p>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">アンペア削減率</h3>
+                        <p class="text-gray-700 mb-4">
+                            交換前後の測定データが両方登録されると、アンペア削減率が自動計算されます。
+                        </p>
+                        <div class="bg-gray-100 p-4 rounded">
+                            <p class="text-sm text-gray-600 mb-2">計算式:</p>
+                            <code class="bg-white px-3 py-2 rounded border text-gray-800 font-mono block">
+                                削減率(%) = (交換前 - 交換後) / 交換前 × 100
+                            </code>
+                        </div>
+                    `
+                },
+                {
+                    id: 'statistics',
+                    title: '統計・レポート',
+                    icon: 'fa-chart-bar',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">統計・レポート機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">統計画面の表示</h3>
+                        <p class="text-gray-700 mb-4">
+                            ナビゲーションから「統計」をクリックすると、以下の統計情報を確認できます：
+                        </p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-4">サマリー統計</h4>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>総顧客数</li>
+                            <li>総エアコン台数</li>
+                            <li>測定完了率</li>
+                            <li>平均削減率</li>
+                            <li>年間推定削減電力量</li>
+                            <li>年間推定CO2削減量</li>
+                        </ul>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-6">グラフ表示</h4>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>メーカー別機器数:</strong> 円グラフで表示</li>
+                            <li><strong>削減率分布:</strong> ヒストグラムで表示</li>
+                            <li><strong>測定状況:</strong> 測定完了/未完了の割合</li>
+                        </ul>
+                        
+                        <div class="bg-green-50 border-l-4 border-green-500 p-4 mt-6">
+                            <p class="text-sm text-green-700">
+                                <i class="fas fa-lightbulb mr-2"></i>
+                                <strong>ヒント:</strong> 統計データは提案書作成や効果報告に活用できます。
+                            </p>
+                        </div>
+                    `
+                }
+            ];
+
+            // スーパー管理者のみ管理画面セクションを追加
+            if (roleName === 'super_admin') {
+                baseSections.push({
+                    id: 'admin-overview',
+                    title: '管理画面概要',
+                    icon: 'fa-user-shield',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">管理画面について</h2>
+                        <p class="text-gray-700 mb-4">
+                            スーパー管理者は、システム全体の設定や組織・ユーザー・ロール管理を行うことができます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">管理画面へのアクセス</h3>
+                        <div class="bg-gray-100 p-4 rounded mb-4">
+                            <p class="text-sm text-gray-600 mb-2">管理画面URL:</p>
+                            <code class="bg-white px-3 py-2 rounded border text-indigo-600 font-mono">${window.location.origin}/admin.html</code>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ログイン方法</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>上記URLにアクセス</li>
+                            <li>スーパー管理者のユーザー名とパスワードを入力</li>
+                            <li>「ログイン」ボタンをクリック</li>
+                        </ol>
+                        
+                        <div class="bg-red-50 border-l-4 border-red-500 p-4 mt-6">
+                            <p class="text-sm text-red-700">
+                                <i class="fas fa-exclamation-circle mr-2"></i>
+                                <strong>重要:</strong> 管理画面はスーパー管理者と管理者のみがアクセスできます。
+                            </p>
+                        </div>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'admin-users',
+                    title: 'ユーザー管理',
+                    icon: 'fa-user-cog',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">ユーザー管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">ユーザー一覧</h3>
+                        <p class="text-gray-700 mb-4">
+                            管理画面の「ユーザー管理」タブで、全ユーザーの一覧を確認できます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「新規ユーザー作成」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>ユーザー名（必須・ログインID）</li>
+                                    <li>パスワード（必須）
+                                        <ul class="list-circle list-inside ml-6 text-sm">
+                                            <li>「自動生成」ボタンで安全なパスワードを生成可能</li>
+                                        </ul>
+                                    </li>
+                                    <li>メールアドレス</li>
+                                    <li>ロール（必須）</li>
+                                    <li>会社名</li>
+                                    <li>所属組織（複数選択可）</li>
+                                    <li>ステータス（有効/無効）</li>
+                                </ul>
+                            </li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ユーザー編集・削除</h3>
+                        <p class="text-gray-700 mb-4">
+                            ユーザー一覧の各行にある編集・削除ボタンから操作できます。
+                        </p>
+                        
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mt-6">
+                            <p class="text-sm text-yellow-700">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                パスワードは一覧画面に平文で表示されます。ユーザーに伝達後、変更を推奨してください。
+                            </p>
+                        </div>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'admin-organizations',
+                    title: '組織管理',
+                    icon: 'fa-sitemap',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">組織管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">組織構造</h3>
+                        <p class="text-gray-700 mb-4">
+                            組織は階層構造で管理でき、親組織と子組織を設定できます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規組織作成</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「組織管理」タブをクリック</li>
+                            <li>「新規組織作成」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>組織名（必須）</li>
+                                    <li>親組織（任意・階層構造を作る場合）</li>
+                                    <li>説明</li>
+                                </ul>
+                            </li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">組織メンバー管理</h3>
+                        <p class="text-gray-700 mb-4">
+                            組織一覧の「メンバー数」をクリックすると、その組織に所属するユーザーを確認できます。
+                        </p>
+                        
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-6">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                ユーザーは複数の組織に所属できます。ユーザー編集画面で組織を選択してください。
+                            </p>
+                        </div>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'admin-roles',
+                    title: 'ロール管理',
+                    icon: 'fa-user-tag',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">ロール管理機能</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">ロールとは</h3>
+                        <p class="text-gray-700 mb-4">
+                            ロールは、ユーザーの権限を定義するものです。各ロールに以下の権限を設定できます：
+                        </p>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-4">権限フラグ</h4>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>他組織顧客マスク:</strong> 自組織以外の顧客情報をマスク表示</li>
+                            <li><strong>ユーザー管理権限:</strong> ユーザーの作成・編集・削除が可能</li>
+                            <li><strong>ロール管理権限:</strong> ロールの作成・編集が可能</li>
+                            <li><strong>組織管理権限:</strong> 組織の作成・編集・削除が可能</li>
+                            <li><strong>全データ閲覧権限:</strong> 全組織のデータを閲覧可能</li>
+                        </ul>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">標準ロール</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white border border-gray-300 mt-4">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-4 py-2 border">ロール名</th>
+                                        <th class="px-4 py-2 border">権限</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm">
+                                    <tr>
+                                        <td class="px-4 py-2 border font-semibold">スーパー管理者</td>
+                                        <td class="px-4 py-2 border">全ての機能・全データにアクセス可能</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border font-semibold">管理者</td>
+                                        <td class="px-4 py-2 border">自組織のユーザー管理・ロール管理が可能</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border font-semibold">スタッフ</td>
+                                        <td class="px-4 py-2 border">顧客・機器の登録・編集が可能（他組織はマスク）</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border font-semibold">閲覧者</td>
+                                        <td class="px-4 py-2 border">データの閲覧のみ可能（他組織はマスク）</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ロール作成</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「ロール管理」タブをクリック</li>
+                            <li>「新規ロール作成」ボタンをクリック</li>
+                            <li>ロール名・表示名・説明を入力</li>
+                            <li>必要な権限フラグにチェックを入れる</li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <div class="bg-red-50 border-l-4 border-red-500 p-4 mt-6">
+                            <p class="text-sm text-red-700">
+                                <i class="fas fa-exclamation-circle mr-2"></i>
+                                ロールの変更は、既存ユーザーの権限に即座に影響します。慎重に設定してください。
+                            </p>
+                        </div>
+                    `
+                });
+            }
+
+            // 管理者ロールの場合
+            if (roleName === 'admin') {
+                baseSections.push({
+                    id: 'admin-limited',
+                    title: '管理画面（管理者）',
+                    icon: 'fa-user-shield',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">管理者権限について</h2>
+                        <p class="text-gray-700 mb-4">
+                            管理者ロールでは、自分が所属する組織のユーザー管理とロール設定が可能です。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">アクセス可能な機能</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li><strong>ユーザー管理:</strong> 自組織のユーザーの作成・編集・削除</li>
+                            <li><strong>ロール管理:</strong> ロールの閲覧・編集</li>
+                        </ul>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">制限事項</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>他組織のユーザーは表示されません</li>
+                            <li>組織の作成・編集・削除はできません</li>
+                            <li>他組織への異動はできません</li>
+                        </ul>
+                    `
+                });
+            }
+
+            return baseSections;
+        }
+
+        function generateNavigation(sections) {
+            const nav = document.getElementById('manual-nav');
+            nav.innerHTML = sections.map(section => `
+                <a href="#${section.id}" 
+                   class="manual-nav-item block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded mb-1"
+                   data-section="${section.id}">
+                    <i class="fas ${section.icon} mr-2"></i>
+                    ${section.title}
+                </a>
+            `).join('');
+        }
+
+        function generateContent(sections) {
+            const content = document.getElementById('manual-content');
+            content.innerHTML = sections.map(section => `
+                <section id="${section.id}" class="manual-section mb-12 pb-8 border-b border-gray-200">
+                    ${section.content}
+                </section>
+            `).join('');
+        }
+
+        function setupScrollSpy() {
+            const sections = document.querySelectorAll('.manual-section');
+            const navItems = document.querySelectorAll('.manual-nav-item');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        navItems.forEach(item => item.classList.remove('active'));
+                        const activeItem = document.querySelector(`[data-section="${entry.target.id}"]`);
+                        if (activeItem) activeItem.classList.add('active');
+                    }
+                });
+            }, { threshold: 0.5, rootMargin: '-100px 0px -50% 0px' });
+            
+            sections.forEach(section => observer.observe(section));
+            
+            // ナビゲーションクリック時のスムーズスクロール
+            navItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = item.getAttribute('href').substring(1);
+                    const target = document.getElementById(targetId);
+                    if (target) {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+        }
+    </script>
+</body>
+</html>
