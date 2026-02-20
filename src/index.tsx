@@ -6081,8 +6081,8 @@ app.get('/api/admin/users', async (c) => {
       SELECT u.id, u.username, u.email, u.role_id, u.company_name, u.status, 
         u.password_plain, u.created_at, u.last_login_at,
         r.display_name as role_name,
-        GROUP_CONCAT(DISTINCT o.name, ', ') as organization_names,
-        GROUP_CONCAT(DISTINCT CAST(uo.organization_id AS TEXT), ',') as organization_ids
+        GROUP_CONCAT(o.name, ', ') as organization_names,
+        GROUP_CONCAT(CAST(uo.organization_id AS TEXT), ',') as organization_ids
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
       LEFT JOIN user_organizations uo ON u.id = uo.user_id
