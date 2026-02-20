@@ -76,6 +76,7 @@ async function login() {
         if (response.data.success) {
             currentUser = response.data.user;
             sessionStorage.setItem('user', JSON.stringify(currentUser));
+            localStorage.setItem('user', JSON.stringify(currentUser)); // マニュアル用
             console.log('Login successful, calling showDashboard()');
             showDashboard();
         }
@@ -88,6 +89,7 @@ async function login() {
 function logout() {
     currentUser = null;
     sessionStorage.removeItem('user');
+    localStorage.removeItem('user'); // マニュアル用
     hideAllSections();
     document.getElementById('login-form').classList.remove('hidden');
     document.getElementById('nav-links').classList.add('hidden');

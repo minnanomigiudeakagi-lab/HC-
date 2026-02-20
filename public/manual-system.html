@@ -54,7 +54,8 @@
 
         // ログイン状態チェック
         document.addEventListener('DOMContentLoaded', () => {
-            const storedUser = sessionStorage.getItem('user');
+            // sessionStorageまたはlocalStorageからユーザー情報を取得
+            const storedUser = sessionStorage.getItem('user') || localStorage.getItem('user');
             if (!storedUser) {
                 // ログインしていない場合はログイン画面にリダイレクト
                 alert('システムマニュアルを閲覧するにはログインが必要です');

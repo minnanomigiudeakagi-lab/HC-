@@ -21,7 +21,7 @@ axios.interceptors.request.use(config => {
 // 初期化
 document.addEventListener('DOMContentLoaded', () => {
     // ログイン状態チェック
-    const storedAdmin = sessionStorage.getItem('adminUser');
+    const storedAdmin = sessionStorage.getItem('adminUser') || localStorage.getItem('adminUser');
     if (storedAdmin) {
         adminUser = JSON.parse(storedAdmin);
         showAdminScreen();
@@ -110,6 +110,7 @@ async function handleLogin(e) {
         if (response.data.success) {
             adminUser = response.data.user;
             sessionStorage.setItem('adminUser', JSON.stringify(adminUser));
+            localStorage.setItem('adminUser', JSON.stringify(adminUser)); // 別タブ用
             showAdminScreen();
         }
     } catch (error) {
@@ -146,6 +147,7 @@ function showTab(tab) {
 function logout() {
     if (confirm('ログアウトしますか？')) {
         sessionStorage.removeItem('adminUser');
+        localStorage.removeItem('adminUser'); // 別タブ用
         adminUser = null;
         showLoginScreen();
     }
