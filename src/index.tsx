@@ -440,6 +440,12 @@ app.use('/static/*', serveStatic({ root: './public' }));
 // /manualへのアクセスを/manual.htmlにリダイレクト
 app.get('/manual', (c) => c.redirect('/manual.html'));
 
+// /manual-systemへのアクセスを/manual-system.htmlにリダイレクト
+app.get('/manual-system', (c) => c.redirect('/manual-system.html'));
+
+// /adminへのアクセスを/admin.htmlにリダイレクト  
+app.get('/admin', (c) => c.redirect('/admin.html'));
+
 // manual.htmlの配信（serveStaticの代わりに直接レスポンス）
 app.get('/manual.html', async (c) => {
   return c.html(`<!DOCTYPE html>

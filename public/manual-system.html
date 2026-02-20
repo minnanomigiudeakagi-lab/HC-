@@ -56,7 +56,8 @@
         document.addEventListener('DOMContentLoaded', () => {
             const storedUser = sessionStorage.getItem('user');
             if (!storedUser) {
-                alert('ログインが必要です');
+                // ログインしていない場合はログイン画面にリダイレクト
+                alert('システムマニュアルを閲覧するにはログインが必要です');
                 window.location.href = '/';
                 return;
             }
