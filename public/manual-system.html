@@ -90,6 +90,14 @@
         }
 
         function getManualSections(roleId, roleName) {
+            // ロールに応じたウェルカムメッセージ
+            const welcomeMessages = {
+                'super_admin': 'スーパー管理者として、システム全体の管理と設定を行うことができます。',
+                'admin': '管理者として、自組織のユーザー管理とロール設定を行うことができます。',
+                'staff': 'スタッフとして、顧客情報の登録・編集や測定データの管理を行うことができます。',
+                'viewer': '閲覧者として、システム内のデータを確認することができます。'
+            };
+            
             const baseSections = [
                 {
                     id: 'overview',
@@ -103,7 +111,8 @@
                         <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
                             <p class="text-sm text-blue-700">
                                 <i class="fas fa-info-circle mr-2"></i>
-                                このマニュアルはあなたのロール（${currentUser.role_display_name}）に応じた機能を説明しています。
+                                <strong>あなたのロール: ${currentUser.role_display_name}</strong><br>
+                                ${welcomeMessages[roleName] || 'システムをご利用いただけます。'}
                             </p>
                         </div>
                         
@@ -113,9 +122,18 @@
                             <li>エアコン機器情報の登録・管理</li>
                             <li>交換前後の測定データ管理</li>
                             <li>省エネ効果の可視化</li>
-                            <li>組織・ユーザー管理</li>
-                            <li>ロールベースのアクセス制御</li>
+                            ${roleName === 'super_admin' || roleName === 'admin' ? '<li>組織・ユーザー管理</li>' : ''}
+                            ${roleName === 'super_admin' ? '<li>ロールベースのアクセス制御</li>' : ''}
                         </ul>
+                        
+                        ${roleName === 'staff' ? `
+                        <div class="bg-green-50 border-l-4 border-green-500 p-4 mt-6">
+                            <p class="text-sm text-green-700">
+                                <i class="fas fa-star mr-2"></i>
+                                <strong>スタッフの主な業務:</strong> 顧客訪問、機器情報の登録、測定データの記録がメインの業務となります。
+                            </p>
+                        </div>
+                        ` : ''}
                     `
                 },
                 {
@@ -548,8 +566,8 @@
             // 管理者ロールの場合
             if (roleName === 'admin') {
                 baseSections.push({
-                    id: 'admin-limited',
-                    title: '管理画面（管理者）',
+                    id: 'admin-overview',
+                    title: '管理画面概要',
                     icon: 'fa-user-shield',
                     content: `
                         <h2 class="text-2xl font-bold text-gray-800 mb-4">管理者権限について</h2>
@@ -557,18 +575,372 @@
                             管理者ロールでは、自分が所属する組織のユーザー管理とロール設定が可能です。
                         </p>
                         
-                        <h3 class="text-xl font-semibold text-gray-800 mb-3">アクセス可能な機能</h3>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                管理者は自組織内のチーム管理を担当します。組織全体の設定はスーパー管理者が行います。
+                            </p>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">管理画面へのアクセス</h3>
+                        <div class="bg-gray-100 p-4 rounded mb-4">
+                            <p class="text-sm text-gray-600 mb-2">管理画面URL:</p>
+                            <code class="bg-white px-3 py-2 rounded border text-indigo-600 font-mono">${window.location.origin}/admin.html</code>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ログイン方法</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>上記URLにアクセス</li>
+                            <li>管理者のユーザー名とパスワードを入力</li>
+                            <li>「ログイン」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">アクセス可能な機能</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
                             <li><strong>ユーザー管理:</strong> 自組織のユーザーの作成・編集・削除</li>
-                            <li><strong>ロール管理:</strong> ロールの閲覧・編集</li>
+                            <li><strong>ロール管理:</strong> ロールの閲覧・編集（ロール付与が可能）</li>
                         </ul>
                         
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">制限事項</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
                             <li>他組織のユーザーは表示されません</li>
                             <li>組織の作成・編集・削除はできません</li>
-                            <li>他組織への異動はできません</li>
+                            <li>他組織へのユーザー異動はできません</li>
+                            <li>スーパー管理者権限が必要な設定は変更できません</li>
                         </ul>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'admin-user-management',
+                    title: '自組織のユーザー管理',
+                    icon: 'fa-users-cog',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">自組織のユーザー管理</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">ユーザー一覧の表示</h3>
+                        <p class="text-gray-700 mb-4">
+                            管理画面にログイン後、「ユーザー管理」タブで自組織のユーザー一覧が表示されます。
+                        </p>
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-4">
+                            <p class="text-sm text-yellow-700">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                他組織のユーザーは表示されません。これは情報セキュリティのための仕様です。
+                            </p>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「ユーザー管理」タブをクリック</li>
+                            <li>「新規ユーザー作成」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>ユーザー名（必須・ログインID）</li>
+                                    <li>パスワード（必須）
+                                        <ul class="list-circle list-inside ml-6 text-sm">
+                                            <li><i class="fas fa-key text-green-600"></i> 「自動生成」ボタンで安全なパスワードを生成できます</li>
+                                        </ul>
+                                    </li>
+                                    <li>メールアドレス</li>
+                                    <li>ロール（必須）- スタッフまたは閲覧者を選択</li>
+                                    <li>会社名</li>
+                                    <li>所属組織 - 自組織のみ選択可能</li>
+                                    <li>ステータス（有効/無効）</li>
+                                </ul>
+                            </li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <div class="bg-green-50 border-l-4 border-green-500 p-4 mt-6">
+                            <p class="text-sm text-green-700">
+                                <i class="fas fa-lightbulb mr-2"></i>
+                                <strong>ヒント:</strong> 新規ユーザーを作成したら、生成されたパスワードをユーザーに安全に伝達してください。初回ログイン後の変更を推奨します。
+                            </p>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ユーザー情報の編集</h3>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>ユーザー一覧で対象ユーザーの「編集」ボタン <i class="fas fa-edit text-blue-600"></i> をクリック</li>
+                            <li>必要な情報を修正</li>
+                            <li>パスワードを変更する場合は新しいパスワードを入力</li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ユーザーの無効化</h3>
+                        <p class="text-gray-700 mb-4">
+                            退職や異動でユーザーが不要になった場合：
+                        </p>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>ユーザー編集画面を開く</li>
+                            <li>ステータスを「無効」に変更</li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        <p class="text-sm text-gray-600 mt-2 ml-4">
+                            ※ 無効化されたユーザーはログインできなくなりますが、データは保持されます。
+                        </p>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'admin-role-assignment',
+                    title: 'ロール付与',
+                    icon: 'fa-user-tag',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">ロールの付与と管理</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">ロールの選択</h3>
+                        <p class="text-gray-700 mb-4">
+                            ユーザー作成・編集時に適切なロールを選択することで、そのユーザーの権限が決定されます。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">推奨ロール</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white border border-gray-300 mt-4">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-4 py-2 border">業務内容</th>
+                                        <th class="px-4 py-2 border">推奨ロール</th>
+                                        <th class="px-4 py-2 border">理由</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm">
+                                    <tr>
+                                        <td class="px-4 py-2 border">顧客訪問・データ入力</td>
+                                        <td class="px-4 py-2 border font-semibold text-green-600">スタッフ</td>
+                                        <td class="px-4 py-2 border">顧客・機器・測定データの登録・編集が必要</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border">データ確認のみ</td>
+                                        <td class="px-4 py-2 border font-semibold text-blue-600">閲覧者</td>
+                                        <td class="px-4 py-2 border">上司や経理担当など、確認のみ行う場合</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border">チーム管理</td>
+                                        <td class="px-4 py-2 border font-semibold text-purple-600">管理者</td>
+                                        <td class="px-4 py-2 border">組織内のメンバー管理を任せる場合</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ロール変更時の注意</h3>
+                        <div class="bg-red-50 border-l-4 border-red-500 p-4">
+                            <p class="text-sm text-red-700">
+                                <i class="fas fa-exclamation-circle mr-2"></i>
+                                ロールを変更すると、そのユーザーの権限が即座に変更されます。変更前にユーザーに通知することを推奨します。
+                            </p>
+                        </div>
+                    `
+                });
+            }
+            
+            // スタッフロールの場合
+            if (roleName === 'staff') {
+                baseSections.push({
+                    id: 'staff-daily-work',
+                    title: '日常業務の流れ',
+                    icon: 'fa-tasks',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">スタッフの日常業務</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">典型的な業務フロー</h3>
+                        <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center">
+                                    <div class="bg-blue-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold mr-3">1</div>
+                                    <span class="font-semibold">顧客訪問準備</span>
+                                </div>
+                                <i class="fas fa-arrow-down text-gray-400"></i>
+                            </div>
+                            <ul class="list-disc list-inside text-sm text-gray-700 ml-11 mb-4">
+                                <li>顧客情報の事前確認</li>
+                                <li>必要な測定機器の準備</li>
+                            </ul>
+                            
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center">
+                                    <div class="bg-blue-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold mr-3">2</div>
+                                    <span class="font-semibold">初回訪問（交換前測定）</span>
+                                </div>
+                                <i class="fas fa-arrow-down text-gray-400"></i>
+                            </div>
+                            <ul class="list-disc list-inside text-sm text-gray-700 ml-11 mb-4">
+                                <li>顧客情報の登録（未登録の場合）</li>
+                                <li>エアコン機器情報の登録</li>
+                                <li>交換前の測定データ記録</li>
+                            </ul>
+                            
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center">
+                                    <div class="bg-green-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold mr-3">3</div>
+                                    <span class="font-semibold">機器交換作業</span>
+                                </div>
+                                <i class="fas fa-arrow-down text-gray-400"></i>
+                            </div>
+                            <ul class="list-disc list-inside text-sm text-gray-700 ml-11 mb-4">
+                                <li>レトロフィット作業実施</li>
+                                <li>安定稼働の確認</li>
+                            </ul>
+                            
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center">
+                                    <div class="bg-green-600 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold mr-3">4</div>
+                                    <span class="font-semibold">フォロー訪問（交換後測定）</span>
+                                </div>
+                            </div>
+                            <ul class="list-disc list-inside text-sm text-gray-700 ml-11 mt-2">
+                                <li>交換後の測定データ記録</li>
+                                <li>削減効果の確認</li>
+                                <li>顧客へのフィードバック</li>
+                            </ul>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">データ入力のタイミング</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bg-white border border-gray-200 p-4 rounded">
+                                <h4 class="font-semibold text-gray-800 mb-2">
+                                    <i class="fas fa-clock text-blue-600 mr-2"></i>訪問当日
+                                </h4>
+                                <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                    <li>測定データの入力</li>
+                                    <li>写真のアップロード</li>
+                                </ul>
+                            </div>
+                            <div class="bg-white border border-gray-200 p-4 rounded">
+                                <h4 class="font-semibold text-gray-800 mb-2">
+                                    <i class="fas fa-calendar-check text-green-600 mr-2"></i>後日でも可
+                                </h4>
+                                <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                    <li>詳細な備考の追記</li>
+                                    <li>顧客情報の更新</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'staff-data-quality',
+                    title: 'データ入力のポイント',
+                    icon: 'fa-check-circle',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">正確なデータ入力のために</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">測定データ入力時の注意点</h3>
+                        <div class="space-y-4">
+                            <div class="bg-blue-50 border-l-4 border-blue-500 p-4">
+                                <h4 class="font-semibold text-blue-800 mb-2">
+                                    <i class="fas fa-thermometer-half mr-2"></i>温度測定
+                                </h4>
+                                <ul class="list-disc list-inside text-sm text-blue-700 space-y-1">
+                                    <li>室内機吸込温度・吹出温度は必ず記録</li>
+                                    <li>安定稼働（10分以上）後に測定</li>
+                                    <li>小数点第1位まで記録</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="bg-green-50 border-l-4 border-green-500 p-4">
+                                <h4 class="font-semibold text-green-800 mb-2">
+                                    <i class="fas fa-bolt mr-2"></i>電流測定
+                                </h4>
+                                <ul class="list-disc list-inside text-sm text-green-700 space-y-1">
+                                    <li>3相すべての電流値を測定</li>
+                                    <li>平均値は自動計算されます</li>
+                                    <li>異常値（極端に高い/低い）がないか確認</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">よくあるミスと対策</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white border border-gray-300 mt-4">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="px-4 py-2 border">ミス</th>
+                                        <th class="px-4 py-2 border">影響</th>
+                                        <th class="px-4 py-2 border">対策</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm">
+                                    <tr>
+                                        <td class="px-4 py-2 border">測定時刻を記録しない</td>
+                                        <td class="px-4 py-2 border">データの信頼性低下</td>
+                                        <td class="px-4 py-2 border">必ず測定日時を入力</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border">機器型番の入力間違い</td>
+                                        <td class="px-4 py-2 border">仕様確認ができない</td>
+                                        <td class="px-4 py-2 border">銘板を写真で記録</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 border">交換前後で機器を間違える</td>
+                                        <td class="px-4 py-2 border">削減率が不正確になる</td>
+                                        <td class="px-4 py-2 border">機器番号を必ず確認</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mt-6">
+                            <p class="text-sm text-yellow-700">
+                                <i class="fas fa-exclamation-triangle mr-2"></i>
+                                <strong>重要:</strong> 入力したデータは削減効果の計算や顧客への報告書作成に使用されます。正確な入力を心がけてください。
+                            </p>
+                        </div>
+                    `
+                });
+                
+                baseSections.push({
+                    id: 'staff-data-privacy',
+                    title: 'データマスク機能について',
+                    icon: 'fa-eye-slash',
+                    content: `
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">他組織データの表示制限</h2>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3">マスク機能とは</h3>
+                        <p class="text-gray-700 mb-4">
+                            スタッフロールでは、自分が所属していない組織の顧客情報は「非公開」として表示されます。
+                            これは情報セキュリティとプライバシー保護のための機能です。
+                        </p>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">表示例</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bg-green-50 border border-green-300 p-4 rounded">
+                                <h4 class="font-semibold text-green-800 mb-2">
+                                    <i class="fas fa-check-circle mr-2"></i>自組織のデータ
+                                </h4>
+                                <div class="text-sm text-green-700 space-y-1">
+                                    <p><strong>顧客名:</strong> 株式会社AAA</p>
+                                    <p><strong>組織:</strong> 株式会社みんなの右腕</p>
+                                    <p><strong>施設名:</strong> 本社ビル</p>
+                                </div>
+                            </div>
+                            <div class="bg-gray-100 border border-gray-300 p-4 rounded">
+                                <h4 class="font-semibold text-gray-800 mb-2">
+                                    <i class="fas fa-eye-slash mr-2"></i>他組織のデータ
+                                </h4>
+                                <div class="text-sm text-gray-600 space-y-1">
+                                    <p><strong>顧客名:</strong> 非公開</p>
+                                    <p><strong>組織:</strong> 非公開</p>
+                                    <p><strong>施設名:</strong> 非公開</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">マスクされる情報</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>顧客名</li>
+                            <li>施設名</li>
+                            <li>組織名</li>
+                            <li>住所・連絡先</li>
+                        </ul>
+                        
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-6">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                統計情報やグラフには全組織のデータが含まれますが、個別の顧客情報は保護されています。
+                            </p>
+                        </div>
                     `
                 });
             }
