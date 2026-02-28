@@ -5833,7 +5833,7 @@ app.post('/api/admin/auth/login', async (c) => {
     
     // スーパー管理者または管理者ロールのユーザーのみ認証
     const user = await c.env.DB.prepare(`
-      SELECT u.*, r.name as role_name, r.can_manage_users, r.can_manage_roles, r.can_manage_organizations, r.can_view_all_data
+      SELECT u.*, r.name as role_name, r.display_name as role_display_name, r.can_manage_users, r.can_manage_roles, r.can_manage_organizations, r.can_view_all_data
       FROM users u
       LEFT JOIN roles r ON u.role_id = r.id
       WHERE u.username = ? AND u.status = ? AND (r.name = ? OR r.name = ?)
@@ -5863,6 +5863,7 @@ app.post('/api/admin/auth/login', async (c) => {
         email: user.email,
         role_id: user.role_id,
         role_name: user.role_name,
+        role_display_name: user.role_display_name,
         organizations: organizations.results || [],
         permissions: {
           can_manage_users: user.can_manage_users || 0,

@@ -43,10 +43,11 @@ function showLoginScreen() {
 function showAdminScreen() {
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('admin-screen').classList.remove('hidden');
-    document.getElementById('admin-username-display').textContent = `ログイン中: ${adminUser.username} (${adminUser.role_name === 'super_admin' ? 'スーパー管理者' : '管理者'})`;
+    document.getElementById('admin-username-display').textContent = `ログイン中: ${adminUser.username} (${adminUser.role_display_name || (adminUser.role_name === 'super_admin' ? 'HCジャパン' : '代理店')})`;
     
     // 権限に基づいてタブを制御
     const permissions = adminUser.permissions || {};
+    const isHCJapan = adminUser.role_name === 'super_admin'; // HCジャパンロール
     
     // 組織管理タブ: can_manage_organizations が必要
     const orgTab = document.getElementById('tab-organizations');
@@ -58,10 +59,10 @@ function showAdminScreen() {
         }
     }
     
-    // ロール管理タブ: can_manage_roles が必要
+    // ロール管理タブ: HCジャパンロールのみ表示
     const roleTab = document.getElementById('tab-roles');
     if (roleTab) {
-        if (permissions.can_manage_roles) {
+        if (isHCJapan) {
             roleTab.classList.remove('hidden');
         } else {
             roleTab.classList.add('hidden');
@@ -225,7 +226,15 @@ async function showUserModal(userId = null) {
     // ロールセレクトボックスを更新
     const roleSelect = document.getElementById('user-role');
     roleSelect.innerHTML = '<option value="">選択してください</option>';
+    
+    // 代理店ロールの場合はスタッフと閲覧者のみ選択可能
+    const isAgency = adminUser && adminUser.role_name === 'admin'; // 代理店
+    
     allRoles.forEach(role => {
+        // 代理店の場合はスタッフと閲覧者のみ表示
+        if (isAgency && (role.name !== 'staff' && role.name !== 'viewer')) {
+            return; // HCジャパンと代理店は表示しない
+        }
         roleSelect.innerHTML += `<option value="${role.id}">${role.display_name}</option>`;
     });
     
@@ -236,14 +245,41 @@ async function showUserModal(userId = null) {
     if (allOrganizations.length === 0) {
         orgDiv.innerHTML = '<p class="text-sm text-gray-500">選択可能な組織がありません</p>';
     } else {
-        allOrganizations.forEach(org => {
-            orgDiv.innerHTML += `
-                <label class="flex items-center gap-2">
-                    <input type="checkbox" name="user-org" value="${org.id}" class="rounded">
-                    <span class="text-sm">${org.name}</span>
-                </label>
-            `;
-        });
+        // 代理店ロールの場合は組織選択を無効化し、自組織のみ表示
+        if (isAgency && !userId) {
+            // 新規作成時: 代理店の組織のみ表示（チェックボックスは非表示）
+            const adminOrgIds = (adminUser.organizations || []).map(org => org.id);
+            const adminOrgs = allOrganizations.filter(org => adminOrgIds.includes(org.id));
+            
+            if (adminOrgs.length > 0) {
+                orgDiv.innerHTML = `
+                    <div class="bg-blue-50 border border-blue-200 p-3 rounded">
+                        <p class="text-sm text-blue-800 mb-2">
+                            <i class="fas fa-info-circle mr-2"></i>
+                            所属組織: <strong>${adminOrgs.map(o => o.name).join(', ')}</strong>
+                        </p>
+                        <p class="text-xs text-blue-600">
+                            ※代理店ロールでは自組織のユーザーのみ作成できます
+                        </p>
+                    </div>
+                `;
+                // 隠しinputで組織IDを保持
+                adminOrgs.forEach(org => {
+                    orgDiv.innerHTML += `<input type="hidden" name="user-org" value="${org.id}">`;
+                });
+            }
+        } else {
+            // HCジャパンロールまたは編集時は通常のチェックボックス表示
+            allOrganizations.forEach(org => {
+                const disabled = isAgency ? 'disabled' : '';
+                orgDiv.innerHTML += `
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" name="user-org" value="${org.id}" class="rounded" ${disabled}>
+                        <span class="text-sm">${org.name}</span>
+                    </label>
+                `;
+            });
+        }
     }
     
     // モーダルタイトルとフォームをリセット
@@ -270,6 +306,10 @@ async function showUserModal(userId = null) {
             
             document.querySelectorAll('input[name="user-org"]').forEach(checkbox => {
                 checkbox.checked = userOrgIds.includes(parseInt(checkbox.value));
+                // 代理店ロールの場合は組織変更を無効化
+                if (isAgency) {
+                    checkbox.disabled = true;
+                }
             });
         }
     } else {
