@@ -94,8 +94,8 @@
         function getManualSections(roleId, roleName) {
             // ロールに応じたウェルカムメッセージ
             const welcomeMessages = {
-                'super_admin': 'スーパー管理者として、システム全体の管理と設定を行うことができます。',
-                'admin': '管理者として、自組織のユーザー管理とロール設定を行うことができます。',
+                'super_admin': 'HCジャパンロールとして、システム全体の管理と設定を行うことができます。',
+                'admin': '代理店ロールとして、自組織のユーザー管理を行うことができます。',
                 'staff': 'スタッフとして、顧客情報の登録・編集や測定データの管理を行うことができます。',
                 'viewer': '閲覧者として、システム内のデータを確認することができます。'
             };
@@ -374,7 +374,7 @@
                 }
             ];
 
-            // スーパー管理者のみ管理画面セクションを追加
+            // HCジャパンロールのみ管理画面セクションを追加
             if (roleName === 'super_admin') {
                 baseSections.push({
                     id: 'admin-overview',
@@ -383,7 +383,7 @@
                     content: `
                         <h2 class="text-2xl font-bold text-gray-800 mb-4">管理画面について</h2>
                         <p class="text-gray-700 mb-4">
-                            スーパー管理者は、システム全体の設定や組織・ユーザー・ロール管理を行うことができます。
+                            HCジャパンロールは、システム全体の設定や組織・ユーザー・ロール管理を行うことができます。
                         </p>
                         
                         <h3 class="text-xl font-semibold text-gray-800 mb-3">管理画面へのアクセス</h3>
@@ -395,14 +395,14 @@
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ログイン方法</h3>
                         <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
                             <li>上記URLにアクセス</li>
-                            <li>スーパー管理者のユーザー名とパスワードを入力</li>
+                            <li>HCジャパンまたは代理店のユーザー名とパスワードを入力</li>
                             <li>「ログイン」ボタンをクリック</li>
                         </ol>
                         
-                        <div class="bg-red-50 border-l-4 border-red-500 p-4 mt-6">
-                            <p class="text-sm text-red-700">
-                                <i class="fas fa-exclamation-circle mr-2"></i>
-                                <strong>重要:</strong> 管理画面はスーパー管理者と管理者のみがアクセスできます。
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mt-6">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                <strong>アクセス可能なロール:</strong> HCジャパンと代理店ロールのみが管理画面にアクセスできます。
                             </p>
                         </div>
                     `
@@ -417,10 +417,44 @@
                         
                         <h3 class="text-xl font-semibold text-gray-800 mb-3">ユーザー一覧</h3>
                         <p class="text-gray-700 mb-4">
-                            管理画面の「ユーザー管理」タブで、全ユーザーの一覧を確認できます。
+                            管理画面の「ユーザー管理」タブで、ユーザーの一覧を確認できます。<br>
+                            <strong>HCジャパンロール:</strong> 全組織のユーザーを表示<br>
+                            <strong>代理店ロール:</strong> 自組織のユーザーのみ表示
                         </p>
                         
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">システムロールの種類</h3>
+                        <div class="bg-gray-50 p-4 rounded mb-4">
+                            <table class="min-w-full text-sm">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left">ロール名</th>
+                                        <th class="px-4 py-2 text-left">権限</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b">
+                                        <td class="px-4 py-2"><strong>HCジャパン</strong></td>
+                                        <td class="px-4 py-2">全システム管理・全データ閲覧</td>
+                                    </tr>
+                                    <tr class="border-b">
+                                        <td class="px-4 py-2"><strong>代理店</strong></td>
+                                        <td class="px-4 py-2">自組織のユーザー管理・データ閲覧</td>
+                                    </tr>
+                                    <tr class="border-b">
+                                        <td class="px-4 py-2"><strong>スタッフ</strong></td>
+                                        <td class="px-4 py-2">顧客・エアコン情報の登録・編集</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2"><strong>閲覧者</strong></td>
+                                        <td class="px-4 py-2">データの閲覧のみ</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成</h3>
+                        
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-4">HCジャパンロールの場合</h4>
                         <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
                             <li>「新規ユーザー作成」ボタンをクリック</li>
                             <li>以下の情報を入力：
@@ -432,18 +466,47 @@
                                         </ul>
                                     </li>
                                     <li>メールアドレス</li>
-                                    <li>ロール（必須）</li>
+                                    <li>ロール（全ロールから選択可能）</li>
                                     <li>会社名</li>
-                                    <li>所属組織（複数選択可）</li>
+                                    <li>所属組織（複数選択可・全組織から選択可能）</li>
                                     <li>ステータス（有効/無効）</li>
                                 </ul>
                             </li>
                             <li>「保存」ボタンをクリック</li>
                         </ol>
                         
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2 mt-4">代理店ロールの場合</h4>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                            <p class="text-sm text-blue-700 mb-2">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                <strong>制限事項:</strong> 代理店ロールでは以下の制限があります
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-sm text-blue-700 space-y-1">
+                                <li><strong>ロール選択:</strong> スタッフと閲覧者のみ選択可能</li>
+                                <li><strong>所属組織:</strong> 自動的に自組織が割り当てられる（変更不可）</li>
+                                <li><strong>表示範囲:</strong> 自組織のユーザーのみ表示</li>
+                            </ul>
+                        </div>
+                        <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
+                            <li>「新規ユーザー作成」ボタンをクリック</li>
+                            <li>以下の情報を入力：
+                                <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
+                                    <li>ユーザー名（必須）</li>
+                                    <li>パスワード（必須）</li>
+                                    <li>メールアドレス</li>
+                                    <li>ロール（スタッフまたは閲覧者のみ）</li>
+                                    <li>会社名</li>
+                                    <li>ステータス（有効/無効）</li>
+                                </ul>
+                            </li>
+                            <li>所属組織は自動的に自組織が設定される</li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ユーザー編集・削除</h3>
                         <p class="text-gray-700 mb-4">
-                            ユーザー一覧の各行にある編集・削除ボタンから操作できます。
+                            ユーザー一覧の各行にある編集・削除ボタンから操作できます。<br>
+                            <strong>代理店ロール:</strong> 編集時も組織の変更はできません。
                         </p>
                         
                         <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mt-6">
@@ -502,6 +565,13 @@
                     content: `
                         <h2 class="text-2xl font-bold text-gray-800 mb-4">ロール管理機能</h2>
                         
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6">
+                            <p class="text-sm text-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                <strong>アクセス制限:</strong> ロール管理タブはHCジャパンロールのみがアクセスできます。
+                            </p>
+                        </div>
+                        
                         <h3 class="text-xl font-semibold text-gray-800 mb-3">ロールとは</h3>
                         <p class="text-gray-700 mb-4">
                             ロールは、ユーザーの権限を定義するものです。各ロールに以下の権限を設定できます：
@@ -527,12 +597,12 @@
                                 </thead>
                                 <tbody class="text-sm">
                                     <tr>
-                                        <td class="px-4 py-2 border font-semibold">スーパー管理者</td>
-                                        <td class="px-4 py-2 border">全ての機能・全データにアクセス可能</td>
+                                        <td class="px-4 py-2 border font-semibold">HCジャパン</td>
+                                        <td class="px-4 py-2 border">全ての機能・全データにアクセス可能<br>ロール管理・組織管理が可能</td>
                                     </tr>
                                     <tr>
-                                        <td class="px-4 py-2 border font-semibold">管理者</td>
-                                        <td class="px-4 py-2 border">自組織のユーザー管理・ロール管理が可能</td>
+                                        <td class="px-4 py-2 border font-semibold">代理店</td>
+                                        <td class="px-4 py-2 border">自組織のユーザー管理が可能<br>スタッフ・閲覧者のみ作成可能</td>
                                     </tr>
                                     <tr>
                                         <td class="px-4 py-2 border font-semibold">スタッフ</td>
@@ -565,22 +635,22 @@
                 });
             }
 
-            // 管理者ロールの場合
+            // 代理店ロールの場合
             if (roleName === 'admin') {
                 baseSections.push({
                     id: 'admin-overview',
                     title: '管理画面概要',
                     icon: 'fa-user-shield',
                     content: `
-                        <h2 class="text-2xl font-bold text-gray-800 mb-4">管理者権限について</h2>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">代理店権限について</h2>
                         <p class="text-gray-700 mb-4">
-                            管理者ロールでは、自分が所属する組織のユーザー管理とロール設定が可能です。
+                            代理店ロールでは、自分が所属する組織のユーザー管理が可能です。
                         </p>
                         
                         <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
                             <p class="text-sm text-blue-700">
                                 <i class="fas fa-info-circle mr-2"></i>
-                                管理者は自組織内のチーム管理を担当します。組織全体の設定はスーパー管理者が行います。
+                                代理店は自組織内のチーム管理を担当します。システム全体の設定はHCジャパンロールが行います。
                             </p>
                         </div>
                         
@@ -593,22 +663,22 @@
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ログイン方法</h3>
                         <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
                             <li>上記URLにアクセス</li>
-                            <li>管理者のユーザー名とパスワードを入力</li>
+                            <li>代理店のユーザー名とパスワードを入力</li>
                             <li>「ログイン」ボタンをクリック</li>
                         </ol>
                         
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">アクセス可能な機能</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
                             <li><strong>ユーザー管理:</strong> 自組織のユーザーの作成・編集・削除</li>
-                            <li><strong>ロール管理:</strong> ロールの閲覧・編集（ロール付与が可能）</li>
                         </ul>
                         
                         <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">制限事項</h3>
                         <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
-                            <li>他組織のユーザーは表示されません</li>
-                            <li>組織の作成・編集・削除はできません</li>
-                            <li>他組織へのユーザー異動はできません</li>
-                            <li>スーパー管理者権限が必要な設定は変更できません</li>
+                            <li><strong>表示:</strong> 他組織のユーザーは表示されません</li>
+                            <li><strong>ロール管理:</strong> ロール管理タブは表示されません（HCジャパンロールのみ）</li>
+                            <li><strong>組織管理:</strong> 組織の作成・編集・削除はできません</li>
+                            <li><strong>ロール選択:</strong> スタッフと閲覧者のみ作成可能</li>
+                            <li><strong>組織割当:</strong> 新規ユーザーは自動的に自組織に所属（変更不可）</li>
                         </ul>
                     `
                 });
@@ -631,13 +701,55 @@
                             </p>
                         </div>
                         
-                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成</h3>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成の制限</h3>
+                        <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-4">
+                            <p class="text-sm text-blue-700 mb-2">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                <strong>代理店ロールの制限事項:</strong>
+                            </p>
+                            <ul class="list-disc list-inside ml-4 text-sm text-blue-700 space-y-1">
+                                <li><strong>ロール選択:</strong> スタッフと閲覧者のみ選択可能</li>
+                                <li><strong>所属組織:</strong> 自動的に自組織が割り当てられる（選択不可）</li>
+                                <li><strong>HCジャパン・代理店ロール:</strong> 作成不可</li>
+                            </ul>
+                        </div>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">新規ユーザー作成手順</h3>
                         <ol class="list-decimal list-inside space-y-3 text-gray-700 ml-4">
                             <li>「ユーザー管理」タブをクリック</li>
                             <li>「新規ユーザー作成」ボタンをクリック</li>
                             <li>以下の情報を入力：
                                 <ul class="list-disc list-inside ml-6 mt-2 space-y-1">
                                     <li>ユーザー名（必須・ログインID）</li>
+                                    <li>パスワード（必須・「自動生成」ボタンで安全なパスワードを生成可能）</li>
+                                    <li>メールアドレス</li>
+                                    <li>ロール（スタッフまたは閲覧者を選択）</li>
+                                    <li>会社名</li>
+                                    <li>ステータス（有効/無効）</li>
+                                </ul>
+                            </li>
+                            <li>所属組織は自動的に設定されます（変更不可）</li>
+                            <li>「保存」ボタンをクリック</li>
+                        </ol>
+                        
+                        <h3 class="text-xl font-semibold text-gray-800 mb-3 mt-6">ユーザー編集の制限</h3>
+                        <p class="text-gray-700 mb-4">
+                            ユーザー編集時も以下の制限があります：
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 text-gray-700 ml-4">
+                            <li>所属組織の変更はできません（チェックボックスが無効化されます）</li>
+                            <li>ロールの変更は可能ですが、スタッフと閲覧者のみ選択可能</li>
+                            <li>自組織のユーザーのみ編集可能</li>
+                        </ul>
+                        
+                        <div class="bg-green-50 border-l-4 border-green-500 p-4 mt-6">
+                            <p class="text-sm text-green-700">
+                                <i class="fas fa-lightbulb mr-2"></i>
+                                <strong>ヒント:</strong> ユーザー削除も自組織のユーザーに対してのみ可能です。
+                            </p>
+                        </div>
+                    `
+                });
                                     <li>パスワード（必須）
                                         <ul class="list-circle list-inside ml-6 text-sm">
                                             <li><i class="fas fa-key text-green-600"></i> 「自動生成」ボタンで安全なパスワードを生成できます</li>
